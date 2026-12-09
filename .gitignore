@@ -156,3 +156,9 @@ backend/.env
 # Protected Source Code Backups
 start_original.py
 flink_logic_original.py
+
+# Local encryption key for stored bot credentials
+.secret_key
+
+
+.venv310/

@@ -1208,7 +1208,7 @@ async def handle_shortener_input(client: Client, message: Message, state: dict):
         )
 
     elif action == "short_api":
-        await main_db.update_shortener(bot_id, "api_key_encrypted", text)
+        await main_db.update_shortener(bot_id, "api_key_encrypted", encrypt_token(text))
         await message.reply(
             "<b>✅ ᴀᴘɪ ᴋᴇʏ ᴜᴘᴅᴀᴛᴇᴅ!</b>",
             reply_markup=InlineKeyboardMarkup([

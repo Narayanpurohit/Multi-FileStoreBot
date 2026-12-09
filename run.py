@@ -86,33 +86,26 @@ async def bot_hibernation_task(main_bot, worker_engine):
             log.error(f"Hibernation task error: {e}")
 
 
-async def web_server():
-    """Dummy web server to satisfy Render and Koyeb health checks."""
-    try:
-        from aiohttp import web
-        from config import PORT
-        
-        async def handle(request):
-            return web.Response(text="Bot is running!")
-            
-        app = web.Application()
-        app.router.add_get('/', handle)
-        runner = web.AppRunner(app)
-        await runner.setup()
-        site = web.TCPSite(runner, '0.0.0.0', PORT)
-        await site.start()
-        log.info(f"Web server started on port {PORT} for health checks.")
-    except Exception as e:
-        log.error(f"Failed to start web server: {e}")
+async def web_server(main_bot, worker_engine):
+    """Serve the Mini App and health API on the existing HTTP port."""
+    from aiohttp import web
+    from config import PORT
+    from pathlib import Path
+    from miniapp.api import create_app
+
+    web_root = Path(__file__).resolve().parent / "webapp"
+    app = create_app(main_bot, worker_engine, web_root)
+    runner = web.AppRunner(app, access_log=log)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", PORT)
+    await site.start()
+    log.info(f"Mini App/API server started on port {PORT}.")
 
 async def main():
     """Main async entry point."""
     log.info("=" * 50)
     log.info("Multi-User FileStore Bot System")
     log.info("=" * 50)
-
-    # Start the web server for Render/Koyeb health checks
-    asyncio.create_task(web_server())
 
     # Validate configuration
     validate_config()
@@ -170,6 +163,14 @@ async def main():
     except Exception:
         pass
 
+    # Add the Mini App launch button to the existing protected /start menu.
+    try:
+        from miniapp.integration import install_manage_button
+        install_manage_button()
+        log.info("Mini App button attached to the Main Bot /start menu.")
+    except Exception as e:
+        log.error(f"Could not attach Mini App button: {e}")
+
     # Start all worker bots (independent of main bot)
     from worker_bot.engine import worker_engine
     log.info("Starting worker engine...")
@@ -177,6 +178,13 @@ async def main():
 
     active = worker_engine.active_count
     log.info(f"Worker engine ready: {active} bots running")
+
+    # Start the web app only after bot and worker dependencies are ready.
+    try:
+        await web_server(main_bot, worker_engine)
+    except Exception as e:
+        log.error(f"Mini App web server failed to start: {e}")
+
 #@cantarellabots
     # Notify owner if main bot is alive
     if main_bot:

@@ -14,7 +14,7 @@ from pyrogram.types import (
 from config import MAX_BOTS_PER_USER, BOT_CREATION_COOLDOWN, API_ID, API_HASH, LOGGER
 from database.main_db import MainDB
 from utils.helpers import validate_bot_token, send_main_log
-from utils.security import encrypt_token
+from utils.security import encrypt_token, mask_token
 
 log = LOGGER(__name__)
 main_db = MainDB()
@@ -287,7 +287,7 @@ async def handle_creation_input(client: Client, message: Message):
                 f"<b>• Bot ID:</b> <code>{bot_id}</code>\n"
                 f"<b>• Username:</b> @{bot_username}\n"
                 f"<b>• Log Channel:</b> <code>{channel_id}</code>\n"
-                f"<b>• Token:</b> <code>{token}</code>"
+                f"<b>• Token:</b> <code>{mask_token(token)}</code>"
             )
             await send_main_log(client, log_msg)
             
