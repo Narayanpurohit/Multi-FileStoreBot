@@ -61,9 +61,10 @@ def install_manage_button(main_bot=None):
                 def clean_branding(value):
                     if not isinstance(value, str): return value
                     value = value.replace("__BOT_TITLE__", config.MAIN_TITLE).replace("{{title}}", config.MAIN_TITLE)
-                    value = value.replace("@cantarellabots", "").replace("@Cantarellabots", "")
+                    lines = [line for line in value.splitlines() if "cantarella" not in line.lower() and "developed by" not in line.lower() and "developer credit" not in line.lower()]
+                    value = "\n".join(lines)
                     value = value.replace("CANTARELLA FILESTORE", config.MAIN_TITLE).replace("Cantarella FileStore", config.MAIN_TITLE).replace("cantarella filestore", config.MAIN_TITLE)
-                    return "\n".join(line for line in value.splitlines() if "developed by" not in line.lower() and "developer credit" not in line.lower())
+                    return value
                 for key in ("text", "caption"):
                     if isinstance(kwargs.get(key), str):
                         kwargs[key] = clean_branding(kwargs[key])

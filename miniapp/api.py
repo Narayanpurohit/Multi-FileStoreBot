@@ -438,6 +438,10 @@ async def admin_patch_settings(request):
         clean[k]=v
     from database.mongo import get_db
     coll=get_db()["app_settings"]
+    if clean.get("start_photo_enabled") and not clean.get("start_photo_value"):
+        existing = await coll.find_one({"_id":"main"})
+        if not (existing or {}).get("start_photo_value") and not START_PIC:
+            raise web.HTTPBadRequest(text="Set a photo File ID or URL before enabling start photo")
     secret_value = clean.pop("backend_api_secret", "")
     await coll.update_one({"_id":"main"},{"$set":clean},upsert=True)
     import config

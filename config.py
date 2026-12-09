@@ -75,10 +75,7 @@ HIBERNATION_HOURS = int(os.environ.get("HIBERNATION_HOURS", "48"))
 # UI TEXTS
 # =============================================================================
 
-START_PIC = os.environ.get(
-    "START_PIC",
-    "https://ibb.co/95CW1J7"
-)
+START_PIC = os.environ.get("START_PIC", "")
 
 FORCE_PIC = os.environ.get(
     "FORCE_PIC",
