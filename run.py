@@ -116,6 +116,17 @@ async def main():
         motor_client = get_motor_client()
         await motor_client.admin.command("ping")
         log.info("✅ MongoDB connection successful")
+        # Load dashboard-managed, non-secret settings before the protected start plugin initializes.
+        from database.mongo import get_db
+        import config as runtime_config
+        admin_cfg = await get_db()["app_settings"].find_one({"_id": "main"})
+        if admin_cfg:
+            cfg_map = {"fsub_channel":"FSUB_CHANNEL", "backend_api_url":"BACKEND_API_URL", "max_bots_per_user":"MAX_BOTS_PER_USER", "default_auto_delete":"DEFAULT_AUTO_DELETE", "bot_creation_cooldown":"BOT_CREATION_COOLDOWN", "hibernation_hours":"HIBERNATION_HOURS", "tg_bot_workers":"TG_BOT_WORKERS", "start_message":"START_MSG", "force_pic":"FORCE_PIC"}
+            for key, attr in cfg_map.items():
+                if key in admin_cfg: setattr(runtime_config, attr, admin_cfg[key])
+            runtime_config.START_PIC = admin_cfg.get("start_photo_value", "") if admin_cfg.get("start_photo_enabled") else ""
+            globals()["HIBERNATION_HOURS"] = runtime_config.HIBERNATION_HOURS
+            TG_BOT_WORKERS = runtime_config.TG_BOT_WORKERS
     except Exception as e:
         log.error(f"❌ MongoDB connection failed: {e}")
         sys.exit(1)
@@ -142,6 +153,7 @@ async def main():
         from pyrogram.types import BotCommand
         await main_bot.set_bot_commands([
             BotCommand("start", "Start the controller / Main menu"),
+            BotCommand("fid", "Get media File ID and DC ID (reply to media)"),
         ])
 
         me = await main_bot.get_me()
@@ -166,7 +178,7 @@ async def main():
     # Add the Mini App launch button to the existing protected /start menu.
     try:
         from miniapp.integration import install_manage_button
-        install_manage_button()
+        install_manage_button(main_bot)
         log.info("Mini App button attached to the Main Bot /start menu.")
     except Exception as e:
         log.error(f"Could not attach Mini App button: {e}")

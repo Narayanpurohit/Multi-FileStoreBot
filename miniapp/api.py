@@ -8,7 +8,7 @@ from functools import wraps
 from urllib.parse import parse_qsl
 from aiohttp import web
 
-from config import BOT_TOKEN, LOGGER
+from config import BOT_TOKEN, LOGGER, OWNER_ID, START_MSG, START_PIC, FSUB_CHANNEL, BACKEND_API_URL, MAX_BOTS_PER_USER, DEFAULT_AUTO_DELETE, BOT_CREATION_COOLDOWN, HIBERNATION_HOURS, TG_BOT_WORKERS, FORCE_PIC
 from database.main_db import MainDB
 from database.worker_db import WorkerDB
 from utils.security import encrypt_token
@@ -112,6 +112,7 @@ async def auth(request: web.Request):
         "ok": True,
         "user": {
             "id": user["id"],
+            "is_admin": user["id"] == OWNER_ID,
             "first_name": user.get("first_name", "Telegram User"),
             "username": user.get("username", ""),
             "photo_url": user.get("photo_url", ""),
@@ -380,6 +381,82 @@ async def index(request: web.Request):
     return web.FileResponse(request.app["web_root"] / "index.html")
 
 
+async def admin_user(request):
+    user = await require_user(request)
+    if user["id"] != OWNER_ID: raise web.HTTPForbidden(text="Admin access only")
+    return user
+
+async def admin_overview(request):
+    await admin_user(request)
+    bots = await main_db.bots.find({"is_deleted":{"$ne":True}}).to_list(length=None)
+    engine=request.app["worker_engine"]
+    active=sum(1 for b in bots if engine.get_worker(int(b["_id"])) is not None)
+    return web.json_response({"stats":{"main_users":await main_db.total_users(),"total_bots":len(bots),"active_bots":active,"stopped_bots":len(bots)-active}})
+
+async def admin_bots(request):
+    await admin_user(request)
+    docs=await main_db.bots.find({"is_deleted":{"$ne":True}}).sort("created_at",-1).to_list(length=2000)
+    engine=request.app["worker_engine"]; rows=[]
+    for b in docs:
+        bid=int(b["_id"]); db=WorkerDB(bid)
+        rows.append({"id":bid,"username":b.get("bot_username","unknown"),"owner_id":b.get("owner_id"),"log_channel_id":b.get("log_channel_id"),"running":engine.get_worker(bid) is not None,"is_active":bool(b.get("is_active")),"users":await db.users.count_documents({}),"created_at":b.get("created_at").isoformat() if b.get("created_at") else None})
+    return web.json_response({"bots":rows})
+
+ADMIN_DEFAULTS={"fsub_channel":FSUB_CHANNEL,"backend_api_url":BACKEND_API_URL,"max_bots_per_user":MAX_BOTS_PER_USER,"default_auto_delete":DEFAULT_AUTO_DELETE,"bot_creation_cooldown":BOT_CREATION_COOLDOWN,"hibernation_hours":HIBERNATION_HOURS,"tg_bot_workers":TG_BOT_WORKERS,"start_message":START_MSG,"start_photo_enabled":bool(START_PIC),"start_photo_source":"url" if str(START_PIC).startswith(("http://","https://")) else "file_id","start_photo_value":START_PIC,"force_pic":FORCE_PIC}
+
+async def admin_get_settings(request):
+    await admin_user(request)
+    from database.mongo import get_db
+    doc=await get_db()["app_settings"].find_one({"_id":"main"})
+    values=dict(ADMIN_DEFAULTS)
+    if doc: values.update({k:v for k,v in doc.items() if k in ADMIN_DEFAULTS})
+    return web.json_response({"settings":values})
+
+async def admin_patch_settings(request):
+    await admin_user(request)
+    payload=await request.json()
+    if not isinstance(payload,dict) or not payload or set(payload)-set(ADMIN_DEFAULTS): raise web.HTTPBadRequest(text="Invalid settings")
+    clean={}; limits={"max_bots_per_user":(1,100),"default_auto_delete":(0,604800),"bot_creation_cooldown":(0,86400),"hibernation_hours":(1,8760),"tg_bot_workers":(1,64)}
+    for k,v in payload.items():
+        if k=="start_photo_enabled":
+            if not isinstance(v,bool): raise web.HTTPBadRequest(text="Invalid photo toggle")
+        elif k in limits:
+            lo,hi=limits[k]
+            if isinstance(v,bool) or not isinstance(v,int) or not lo<=v<=hi: raise web.HTTPBadRequest(text="Invalid "+k)
+        elif k=="start_photo_source":
+            if v not in ("file_id","url"): raise web.HTTPBadRequest(text="Photo source must be file_id or url")
+        elif not isinstance(v,str) or len(v)>(4000 if k=="start_message" else 2048): raise web.HTTPBadRequest(text="Invalid "+k)
+        clean[k]=v
+    from database.mongo import get_db
+    coll=get_db()["app_settings"]
+    await coll.update_one({"_id":"main"},{"$set":clean},upsert=True)
+    import config
+    mapping={"fsub_channel":"FSUB_CHANNEL","backend_api_url":"BACKEND_API_URL","max_bots_per_user":"MAX_BOTS_PER_USER","default_auto_delete":"DEFAULT_AUTO_DELETE","bot_creation_cooldown":"BOT_CREATION_COOLDOWN","hibernation_hours":"HIBERNATION_HOURS","tg_bot_workers":"TG_BOT_WORKERS","start_message":"START_MSG","force_pic":"FORCE_PIC"}
+    for k,v in clean.items():
+        if k in mapping: setattr(config,mapping[k],v)
+    if "start_photo_value" in clean or "start_photo_enabled" in clean:
+        doc=await coll.find_one({"_id":"main"})
+        config.START_PIC=doc.get("start_photo_value","") if doc.get("start_photo_enabled") else ""
+    # Protected start plugin may have imported config constants during startup.
+    import sys
+    start_module=sys.modules.get("main_bot.plugins.start")
+    if start_module:
+        if "start_message" in clean: setattr(start_module,"START_MSG",clean["start_message"])
+        if "start_photo_value" in clean or "start_photo_enabled" in clean: setattr(start_module,"START_PIC",config.START_PIC)
+    # Update modules that imported mutable configuration by value.
+    for module_name, attrs in {
+        "main_bot.plugins.create_bot": {"MAX_BOTS_PER_USER":"max_bots_per_user", "BOT_CREATION_COOLDOWN":"bot_creation_cooldown"},
+        "main_bot.plugins.my_bots": {"BACKEND_API_URL":"backend_api_url"},
+        "worker_bot.link_gen": {"BACKEND_API_URL":"backend_api_url"},
+        "run": {"HIBERNATION_HOURS":"hibernation_hours", "TG_BOT_WORKERS":"tg_bot_workers"},
+        "__main__": {"HIBERNATION_HOURS":"hibernation_hours", "TG_BOT_WORKERS":"tg_bot_workers"},
+    }.items():
+        module=sys.modules.get(module_name)
+        if module:
+            for attr,key in attrs.items():
+                if key in clean: setattr(module,attr,clean[key])
+    return web.json_response({"ok":True})
+
 def create_app(main_bot, worker_engine, web_root):
     app = web.Application(client_max_size=64 * 1024)
     app["main_bot"] = main_bot
@@ -388,6 +465,10 @@ def create_app(main_bot, worker_engine, web_root):
     app["web_root"] = Path(web_root)
     app.router.add_get("/health", lambda request: web.json_response({"ok": True, "service": "miniapp"}))
     app.router.add_post("/api/auth", auth)
+    app.router.add_get("/api/admin/overview", admin_overview)
+    app.router.add_get("/api/admin/bots", admin_bots)
+    app.router.add_get("/api/admin/settings", admin_get_settings)
+    app.router.add_patch("/api/admin/settings", admin_patch_settings)
     app.router.add_get("/api/my-bots", my_bots)
     app.router.add_get("/api/bots/{bot_id}", get_bot)
     app.router.add_get("/api/bots/{bot_id}/settings", get_settings)

@@ -117,6 +117,24 @@ class WorkerEngine:
         async def is_admin(user_id: int) -> bool:
             return user_id == owner_id or user_id == OWNER_ID or await worker_db.admin_exist(user_id)
 
+        @app.on_message(filters.command("fid") & filters.private)
+        async def worker_file_id(client: Client, message: Message):
+            target=message.reply_to_message
+            if not target:
+                await message.reply("<b>Reply to a photo, video, document or other media with /fid.</b>")
+                return
+            fields=[]
+            for kind in ("photo","document","video","audio","voice","video_note","animation","sticker"):
+                media=getattr(target,kind,None)
+                if media:
+                    fields=[("Type",kind),("File ID",getattr(media,"file_id",None)),("Unique ID",getattr(media,"file_unique_id",None)),("DC ID",getattr(media,"dc_id",None))]
+                    break
+            fields=[(k,v) for k,v in fields if v is not None]
+            if not fields:
+                await message.reply("<b>No supported media found.</b>")
+                return
+            await message.reply("\n".join(f"<b>{k}:</b> <code>{v}</code>" for k,v in fields),quote=True)
+
         # ----- Helper: Check force subscription -----
         async def check_force_sub(client: Client, user_id: int) -> bool:
             """Check if user has joined all force-sub channels."""
@@ -564,6 +582,7 @@ class WorkerEngine:
             from pyrogram.types import BotCommand
             await app.set_bot_commands([
                 BotCommand("start", "Start the bot / Retrieve files"),
+                BotCommand("fid", "Get media File ID and DC ID (reply to media)"),
                 BotCommand("genlink", "Generate link for a single post"),
                 BotCommand("batch", "Generate link for multiple posts"),
                 BotCommand("custom_batch", "Generate link for custom posts"),

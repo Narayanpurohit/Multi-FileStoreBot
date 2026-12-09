@@ -18,7 +18,7 @@ async function boot() {
   try {
     const auth = await fetch("/api/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData})});
     const data = await auth.json(); if(!auth.ok) throw new Error(data.message || data.text || "Telegram login failed");
-    state.user = data.user; $("avatar").textContent = (data.user.first_name || "U").slice(0,1).toUpperCase();
+    state.user = data.user; if(data.user.is_admin) $("admin-entry").classList.remove("hidden"); $("avatar").textContent = (data.user.first_name || "U").slice(0,1).toUpperCase();
     await loadBots();
   } catch(e) { notice(e.message); $("bots").innerHTML = '<div class="empty">Could not authenticate. Close and reopen the Mini App from Telegram.</div>'; }
 }
@@ -82,3 +82,36 @@ async function action(name){
 }
 $("start-action").onclick=()=>action("start");$("stop-action").onclick=()=>action("stop");$("restart-action").onclick=()=>action("restart");
 boot();
+
+async function adminLoad(tab="stats"){
+  document.querySelectorAll("[data-admin-tab]").forEach(b=>b.classList.toggle("active",b.dataset.adminTab===tab));
+  const c=$("admin-content");
+  try{
+    if(tab==="stats"){
+      const d=await api("/api/admin/overview"); const s=d.stats||{};
+      c.innerHTML='<div class="eyebrow">PLATFORM OVERVIEW</div><h2>Global statistics</h2><div class="stats-grid">'+statCard(s.main_users||0,"MAIN USERS")+statCard(s.total_bots||0,"ALL BOTS")+statCard(s.active_bots||0,"RUNNING")+statCard(s.stopped_bots||0,"STOPPED")+'</div>';
+    }else if(tab==="bots"){
+      const d=await api("/api/admin/bots"); const rows=d.bots||[];
+      c.innerHTML='<div class="eyebrow">WORKER FLEET</div><h2>All registered bots</h2><div class="item-list">'+(rows.length?rows.map(b=>'<div class="item"><div><b>@'+esc(b.username)+'</b><br><small>Bot ID '+esc(b.id)+' · Owner '+esc(b.owner_id)+' · '+esc(b.users)+' users</small></div><span class="pill '+(b.running?'':'off')+'">'+(b.running?'RUNNING':'STOPPED')+'</span></div>').join(""):'<div class="empty">No bots registered.</div>')+'</div>';
+    }else{
+      const d=await api("/api/admin/settings"); const s=d.settings||{};
+      c.innerHTML='<div class="eyebrow">DATABASE-BACKED CONFIG</div><h2>Main Bot Settings</h2><form id="main-settings-form">'+
+      '<div class="field"><label>Start message (HTML supported)</label><textarea name="start_message" rows="7">'+esc(s.start_message)+'</textarea></div>'+
+      '<div class="toggle-row"><span>Enable start photo</span><input type="checkbox" name="start_photo_enabled" '+(s.start_photo_enabled?'checked':'')+'></div>'+
+      '<div class="field"><label>Start photo source</label><select name="start_photo_source"><option value="file_id" '+(s.start_photo_source==="file_id"?"selected":"")+'>Telegram File ID</option><option value="url" '+(s.start_photo_source==="url"?"selected":"")+'>Image URL</option></select></div>'+
+      '<div class="field"><label>Start photo File ID / URL</label><input name="start_photo_value" value="'+esc(s.start_photo_value)+'"></div>'+
+      '<div class="field"><label>Force-subscribe channel (username)</label><input name="fsub_channel" value="'+esc(s.fsub_channel)+'"></div>'+
+      '<div class="field"><label>Backend API URL</label><input name="backend_api_url" value="'+esc(s.backend_api_url)+'"></div>'+
+      '<div class="field"><label>Maximum bots per user</label><input type="number" name="max_bots_per_user" min="1" max="100" value="'+esc(s.max_bots_per_user)+'"></div>'+
+      '<div class="field"><label>Default auto-delete (seconds)</label><input type="number" name="default_auto_delete" min="0" value="'+esc(s.default_auto_delete)+'"></div>'+
+      '<div class="field"><label>Bot creation cooldown (seconds)</label><input type="number" name="bot_creation_cooldown" min="0" value="'+esc(s.bot_creation_cooldown)+'"></div>'+
+      '<div class="field"><label>Hibernation after (hours)</label><input type="number" name="hibernation_hours" min="1" value="'+esc(s.hibernation_hours)+'"></div>'+
+      '<div class="field"><label>Telegram worker threads</label><input type="number" name="tg_bot_workers" min="1" max="64" value="'+esc(s.tg_bot_workers)+'"></div>'+
+      '<div class="field"><label>Force-subscribe image (URL / File ID)</label><input name="force_pic" value="'+esc(s.force_pic)+'"></div><button class="save">Save main settings</button></form>';
+      $("main-settings-form").onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target);const payload={start_message:f.get("start_message"),start_photo_enabled:f.has("start_photo_enabled"),start_photo_source:f.get("start_photo_source"),start_photo_value:f.get("start_photo_value"),fsub_channel:f.get("fsub_channel"),backend_api_url:f.get("backend_api_url"),max_bots_per_user:Number(f.get("max_bots_per_user")),default_auto_delete:Number(f.get("default_auto_delete")),bot_creation_cooldown:Number(f.get("bot_creation_cooldown")),hibernation_hours:Number(f.get("hibernation_hours")),tg_bot_workers:Number(f.get("tg_bot_workers")),force_pic:f.get("force_pic")};try{await api("/api/admin/settings","PATCH",payload);notice("Main settings saved in database. Restart the bot for startup-only settings to fully apply.");}catch(err){notice(err.message);}};
+    }
+  }catch(err){notice(err.message);}
+}
+$("open-admin").onclick=()=>{$("welcome").classList.add("hidden");$("bot-list").classList.add("hidden");$("admin-entry").classList.add("hidden");$("admin-dashboard").classList.remove("hidden");adminLoad("stats");};
+$("admin-back").onclick=()=>{$("admin-dashboard").classList.add("hidden");$("welcome").classList.remove("hidden");$("bot-list").classList.remove("hidden");$("admin-entry").classList.remove("hidden");};
+$("admin-tabs").addEventListener("click",ev=>{const b=ev.target.closest("[data-admin-tab]");if(b)adminLoad(b.dataset.adminTab);});
