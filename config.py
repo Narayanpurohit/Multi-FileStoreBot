@@ -34,7 +34,7 @@ CHANNEL_ID = 0
 MAIN_LOG_CHANNEL = int(os.environ.get("MAIN_LOG_CHANNEL", ""))
 
 # Force-subscribe channel for the main bot (username without @)
-FSUB_CHANNEL = os.environ.get("FSUB_CHANNEL", "cantarellabots") 
+FSUB_CHANNEL = os.environ.get("FSUB_CHANNEL", "")
 
 # =============================================================================
 # ENCRYPTION — Used to secure bot tokens in the database
@@ -85,8 +85,14 @@ FORCE_PIC = os.environ.get(
     "https://ibb.co/mFJY2bhx"
 )
 
+MAIN_TITLE = "Multiple"
+CHANNEL_URL = ""
+SUPPORT_CHAT = ""
+ENABLE_CHANNEL_BUTTON = False
+ENABLE_SUPPORT_BUTTON = False
+
 START_MSG = """<b>━━━━━━━━━━━━━━━━━━━━━
-⚡ 𝗖𝗔𝗡𝗧𝗔𝗥𝗘𝗟𝗟𝗔 𝗙𝗜𝗟𝗘𝗦𝗧𝗢𝗥𝗘 ⚡
+⚡ __BOT_TITLE__ ⚡
 ━━━━━━━━━━━━━━━━━━━━━</b>
 
 <blockquote>ᴡᴇʟᴄᴏᴍᴇ, {mention}!
@@ -138,7 +144,7 @@ ABOUT_MSG = """<b>━━━━━━━━━━━━━━━━━━━━�
 ℹ️ 𝗔𝗕𝗢𝗨𝗧
 ━━━━━━━━━━━━━━━━━━━━━</b>
 
-<blockquote><b>⚡ ᴄᴀɴᴛᴀʀᴇʟʟ ꜰɪʟᴇsᴛᴏʀᴇ ᴠ3.0</b>
+<blockquote><b>⚡ __BOT_TITLE__</b>
 
 ᴀ ᴘʀᴇᴍɪᴜᴍ ᴍᴜʟᴛɪ-ᴜsᴇʀ ᴛᴇʟᴇɢʀᴀᴍ
 ꜰɪʟᴇsᴛᴏʀᴇ ᴘʟᴀᴛꜰᴏʀᴍ.
@@ -153,7 +159,7 @@ ABOUT_MSG = """<b>━━━━━━━━━━━━━━━━━━━━�
 │ ◈ ᴀᴜᴛᴏ-ʜɪʙᴇʀɴᴀᴛɪᴏɴ
 ╰──────────────────╯
 
-<b>ᴅᴇᴠᴇʟᴏᴘᴇᴅ ʙʏ</b> @cantarellabots</blockquote>"""
+<b>ᴍᴜʟᴛɪ-ᴜsᴇʀ ꜰɪʟᴇ sᴛᴏʀᴀɢᴇ ᴘʟᴀᴛꜰᴏʀᴍ</b></blockquote>"""
 
 FORCE_MSG = """<b>━━━━━━━━━━━━━━━━━━━━━
 🔒 𝗔𝗖𝗖𝗘𝗦𝗦 𝗥𝗘𝗦𝗧𝗥𝗜𝗖𝗧𝗘𝗗

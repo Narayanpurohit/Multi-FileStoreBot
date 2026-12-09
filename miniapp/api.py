@@ -402,7 +402,7 @@ async def admin_bots(request):
         rows.append({"id":bid,"username":b.get("bot_username","unknown"),"owner_id":b.get("owner_id"),"log_channel_id":b.get("log_channel_id"),"running":engine.get_worker(bid) is not None,"is_active":bool(b.get("is_active")),"users":await db.users.count_documents({}),"created_at":b.get("created_at").isoformat() if b.get("created_at") else None})
     return web.json_response({"bots":rows})
 
-ADMIN_DEFAULTS={"fsub_channel":FSUB_CHANNEL,"backend_api_url":BACKEND_API_URL,"backend_api_secret":"","max_bots_per_user":MAX_BOTS_PER_USER,"default_auto_delete":DEFAULT_AUTO_DELETE,"bot_creation_cooldown":BOT_CREATION_COOLDOWN,"hibernation_hours":HIBERNATION_HOURS,"tg_bot_workers":TG_BOT_WORKERS,"start_message":START_MSG,"start_photo_enabled":bool(START_PIC),"start_photo_source":"url" if str(START_PIC).startswith(("http://","https://")) else "file_id","start_photo_value":START_PIC,"force_pic":FORCE_PIC}
+ADMIN_DEFAULTS={"main_title":"Multiple","channel_url":"","support_chat":"","enable_channel_button":False,"enable_support_button":False,"fsub_channel":FSUB_CHANNEL,"backend_api_url":BACKEND_API_URL,"backend_api_secret":"","max_bots_per_user":MAX_BOTS_PER_USER,"default_auto_delete":DEFAULT_AUTO_DELETE,"bot_creation_cooldown":BOT_CREATION_COOLDOWN,"hibernation_hours":HIBERNATION_HOURS,"tg_bot_workers":TG_BOT_WORKERS,"start_message":START_MSG,"start_photo_enabled":bool(START_PIC),"start_photo_source":"url" if str(START_PIC).startswith(("http://","https://")) else "file_id","start_photo_value":START_PIC,"force_pic":FORCE_PIC}
 
 async def admin_get_settings(request):
     await admin_user(request)
@@ -422,8 +422,13 @@ async def admin_patch_settings(request):
     for k,v in payload.items():
         if k=="backend_api_secret":
             if not isinstance(v,str) or (v and not 5 <= len(v) <= 4096): raise web.HTTPBadRequest(text="Backend API secret must be 5-4096 characters")
-        elif k=="start_photo_enabled":
-            if not isinstance(v,bool): raise web.HTTPBadRequest(text="Invalid photo toggle")
+        elif k in ("enable_channel_button","enable_support_button","start_photo_enabled"):
+            if not isinstance(v,bool): raise web.HTTPBadRequest(text="Invalid toggle: "+k)
+        elif k=="main_title":
+            if not isinstance(v,str) or not v.strip() or len(v)>80: raise web.HTTPBadRequest(text="Title must be 1-80 characters")
+        elif k in ("channel_url","support_chat"):
+            if not isinstance(v,str) or len(v)>2048: raise web.HTTPBadRequest(text="Invalid URL")
+            if v and not (v.startswith("https://") or v.startswith("http://") or v.startswith("@")): raise web.HTTPBadRequest(text="Use a valid https URL or @username")
         elif k in limits:
             lo,hi=limits[k]
             if isinstance(v,bool) or not isinstance(v,int) or not lo<=v<=hi: raise web.HTTPBadRequest(text="Invalid "+k)
@@ -443,7 +448,7 @@ async def admin_patch_settings(request):
         globals()["BACKEND_API_SECRET"] = secret_value
         await coll.update_one({"_id":"main"},{"$set":{"backend_api_secret_encrypted":encrypted_secret}},upsert=True)
         config.BACKEND_API_SECRET = secret_value
-    mapping={"fsub_channel":"FSUB_CHANNEL","backend_api_url":"BACKEND_API_URL","max_bots_per_user":"MAX_BOTS_PER_USER","default_auto_delete":"DEFAULT_AUTO_DELETE","bot_creation_cooldown":"BOT_CREATION_COOLDOWN","hibernation_hours":"HIBERNATION_HOURS","tg_bot_workers":"TG_BOT_WORKERS","start_message":"START_MSG","force_pic":"FORCE_PIC"}
+    mapping={"main_title":"MAIN_TITLE","channel_url":"CHANNEL_URL","support_chat":"SUPPORT_CHAT","enable_channel_button":"ENABLE_CHANNEL_BUTTON","enable_support_button":"ENABLE_SUPPORT_BUTTON","fsub_channel":"FSUB_CHANNEL","backend_api_url":"BACKEND_API_URL","max_bots_per_user":"MAX_BOTS_PER_USER","default_auto_delete":"DEFAULT_AUTO_DELETE","bot_creation_cooldown":"BOT_CREATION_COOLDOWN","hibernation_hours":"HIBERNATION_HOURS","tg_bot_workers":"TG_BOT_WORKERS","start_message":"START_MSG","force_pic":"FORCE_PIC"}
     for k,v in clean.items():
         if k in mapping: setattr(config,mapping[k],v)
     if "start_photo_value" in clean or "start_photo_enabled" in clean:

@@ -125,6 +125,8 @@ async def main():
             for key, attr in cfg_map.items():
                 if key in admin_cfg: setattr(runtime_config, attr, admin_cfg[key])
             runtime_config.START_PIC = admin_cfg.get("start_photo_value", "") if admin_cfg.get("start_photo_enabled") else ""
+            for key, attr in {"main_title":"MAIN_TITLE","channel_url":"CHANNEL_URL","support_chat":"SUPPORT_CHAT","enable_channel_button":"ENABLE_CHANNEL_BUTTON","enable_support_button":"ENABLE_SUPPORT_BUTTON"}.items():
+                if key in admin_cfg: setattr(runtime_config, attr, admin_cfg[key])
             if admin_cfg.get("backend_api_secret_encrypted"):
                 from utils.security import decrypt_token
                 runtime_config.BACKEND_API_SECRET = decrypt_token(admin_cfg["backend_api_secret_encrypted"])
@@ -147,6 +149,12 @@ async def main():
         )
 
         await main_bot.start()
+
+        # Register /fid explicitly at priority group -1; this avoids plugin load-order conflicts.
+        from pyrogram.handlers import MessageHandler
+        from pyrogram import filters
+        from main_bot.plugins.fid import file_id_lookup
+        main_bot.add_handler(MessageHandler(file_id_lookup, filters.command("fid")), group=-1)
 
         import utils.helpers
         utils.helpers.main_bot_client = main_bot
