@@ -80,6 +80,21 @@ def install_manage_button(main_bot=None):
                     if not any("Admin Dashboard" in (button.text or "") for row in rows for button in row):
                         rows.append([InlineKeyboardButton("🛡 Admin Dashboard", web_app=WebAppInfo(url=MINIAPP_URL))])
                     kwargs["reply_markup"] = InlineKeyboardMarkup(rows)
+
+                # The protected /start handler always calls reply_photo(). When the
+                # admin disables the start image, START_PIC becomes an empty string;
+                # translate that call into a normal text reply instead of letting
+                # Pyrogram fail while decoding an empty file_id.
+                if _method == "send_photo":
+                    photo = kwargs.get("photo", args[1] if len(args) > 1 else None)
+                    if photo is None or (isinstance(photo, str) and not photo.strip()):
+                        caption = kwargs.get("caption", args[2] if len(args) > 2 else None)
+                        text_value = caption if isinstance(caption, str) and caption else "Start message"
+                        fallback = {"chat_id": chat_id, "text": text_value}
+                        for source_key, target_key in (("reply_to_message_id", "reply_to_message_id"), ("parse_mode", "parse_mode"), ("caption_entities", "entities"), ("disable_notification", "disable_notification"), ("protect_content", "protect_content"), ("reply_markup", "reply_markup"), ("message_thread_id", "message_thread_id"), ("schedule_date", "schedule_date"), ("business_connection_id", "business_connection_id"), ("allow_paid_broadcast", "allow_paid_broadcast"), ("message_effect_id", "message_effect_id")):
+                            if kwargs.get(source_key) is not None:
+                                fallback[target_key] = kwargs[source_key]
+                        return await main_bot.send_message(**fallback)
                 return await _original(*args, **kwargs)
             setattr(main_bot, method_name, owner_admin_button)
         main_bot._admin_button_wrapped = True
