@@ -126,7 +126,6 @@ async def main():
                 if key in admin_cfg: setattr(runtime_config, attr, admin_cfg[key])
             runtime_config.START_PIC = admin_cfg.get("start_photo_value", "") if admin_cfg.get("start_photo_enabled") else ""
             globals()["HIBERNATION_HOURS"] = runtime_config.HIBERNATION_HOURS
-            TG_BOT_WORKERS = runtime_config.TG_BOT_WORKERS
     except Exception as e:
         log.error(f"❌ MongoDB connection failed: {e}")
         sys.exit(1)
@@ -140,7 +139,7 @@ async def main():
             api_id=API_ID,
             api_hash=API_HASH,
             bot_token=BOT_TOKEN,
-            workers=TG_BOT_WORKERS,
+            workers=runtime_config.TG_BOT_WORKERS,
             plugins={"root": "main_bot/plugins"},
         )
 
