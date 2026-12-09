@@ -125,6 +125,9 @@ async def main():
             for key, attr in cfg_map.items():
                 if key in admin_cfg: setattr(runtime_config, attr, admin_cfg[key])
             runtime_config.START_PIC = admin_cfg.get("start_photo_value", "") if admin_cfg.get("start_photo_enabled") else ""
+            if admin_cfg.get("backend_api_secret_encrypted"):
+                from utils.security import decrypt_token
+                runtime_config.BACKEND_API_SECRET = decrypt_token(admin_cfg["backend_api_secret_encrypted"])
             globals()["HIBERNATION_HOURS"] = runtime_config.HIBERNATION_HOURS
     except Exception as e:
         log.error(f"❌ MongoDB connection failed: {e}")

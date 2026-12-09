@@ -7,7 +7,7 @@ Manages the registry of user-created bots and main bot users.
 
 from datetime import datetime, timezone
 from database.mongo import get_db
-from config import LOGGER
+from config import LOGGER, DEFAULT_AUTO_DELETE
 #@cantarellabots
 log = LOGGER(__name__)
 
@@ -81,7 +81,7 @@ class MainDB:
             "is_active": True,
             "created_at": datetime.now(timezone.utc),
             "settings": {
-                "auto_delete_time": 0,
+                "auto_delete_time": DEFAULT_AUTO_DELETE,
                 "protect_content": False,
                 "custom_caption": "",
                 "start_pic": "",

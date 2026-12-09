@@ -8,7 +8,7 @@ from functools import wraps
 from urllib.parse import parse_qsl
 from aiohttp import web
 
-from config import BOT_TOKEN, LOGGER, OWNER_ID, START_MSG, START_PIC, FSUB_CHANNEL, BACKEND_API_URL, MAX_BOTS_PER_USER, DEFAULT_AUTO_DELETE, BOT_CREATION_COOLDOWN, HIBERNATION_HOURS, TG_BOT_WORKERS, FORCE_PIC
+from config import BOT_TOKEN, LOGGER, OWNER_ID, START_MSG, START_PIC, FSUB_CHANNEL, BACKEND_API_URL, MAX_BOTS_PER_USER, DEFAULT_AUTO_DELETE, BOT_CREATION_COOLDOWN, HIBERNATION_HOURS, TG_BOT_WORKERS, FORCE_PIC, BACKEND_API_SECRET
 from database.main_db import MainDB
 from database.worker_db import WorkerDB
 from utils.security import encrypt_token
@@ -402,14 +402,16 @@ async def admin_bots(request):
         rows.append({"id":bid,"username":b.get("bot_username","unknown"),"owner_id":b.get("owner_id"),"log_channel_id":b.get("log_channel_id"),"running":engine.get_worker(bid) is not None,"is_active":bool(b.get("is_active")),"users":await db.users.count_documents({}),"created_at":b.get("created_at").isoformat() if b.get("created_at") else None})
     return web.json_response({"bots":rows})
 
-ADMIN_DEFAULTS={"fsub_channel":FSUB_CHANNEL,"backend_api_url":BACKEND_API_URL,"max_bots_per_user":MAX_BOTS_PER_USER,"default_auto_delete":DEFAULT_AUTO_DELETE,"bot_creation_cooldown":BOT_CREATION_COOLDOWN,"hibernation_hours":HIBERNATION_HOURS,"tg_bot_workers":TG_BOT_WORKERS,"start_message":START_MSG,"start_photo_enabled":bool(START_PIC),"start_photo_source":"url" if str(START_PIC).startswith(("http://","https://")) else "file_id","start_photo_value":START_PIC,"force_pic":FORCE_PIC}
+ADMIN_DEFAULTS={"fsub_channel":FSUB_CHANNEL,"backend_api_url":BACKEND_API_URL,"backend_api_secret":"","max_bots_per_user":MAX_BOTS_PER_USER,"default_auto_delete":DEFAULT_AUTO_DELETE,"bot_creation_cooldown":BOT_CREATION_COOLDOWN,"hibernation_hours":HIBERNATION_HOURS,"tg_bot_workers":TG_BOT_WORKERS,"start_message":START_MSG,"start_photo_enabled":bool(START_PIC),"start_photo_source":"url" if str(START_PIC).startswith(("http://","https://")) else "file_id","start_photo_value":START_PIC,"force_pic":FORCE_PIC}
 
 async def admin_get_settings(request):
     await admin_user(request)
     from database.mongo import get_db
     doc=await get_db()["app_settings"].find_one({"_id":"main"})
     values=dict(ADMIN_DEFAULTS)
-    if doc: values.update({k:v for k,v in doc.items() if k in ADMIN_DEFAULTS})
+    if doc: values.update({k:v for k,v in doc.items() if k in ADMIN_DEFAULTS and k != "backend_api_secret"})
+    values["backend_api_secret"] = ""
+    values["backend_api_secret_set"] = bool((doc or {}).get("backend_api_secret_encrypted") or BACKEND_API_SECRET)
     return web.json_response({"settings":values})
 
 async def admin_patch_settings(request):
@@ -418,7 +420,9 @@ async def admin_patch_settings(request):
     if not isinstance(payload,dict) or not payload or set(payload)-set(ADMIN_DEFAULTS): raise web.HTTPBadRequest(text="Invalid settings")
     clean={}; limits={"max_bots_per_user":(1,100),"default_auto_delete":(0,604800),"bot_creation_cooldown":(0,86400),"hibernation_hours":(1,8760),"tg_bot_workers":(1,64)}
     for k,v in payload.items():
-        if k=="start_photo_enabled":
+        if k=="backend_api_secret":
+            if not isinstance(v,str) or (v and not 5 <= len(v) <= 4096): raise web.HTTPBadRequest(text="Backend API secret must be 5-4096 characters")
+        elif k=="start_photo_enabled":
             if not isinstance(v,bool): raise web.HTTPBadRequest(text="Invalid photo toggle")
         elif k in limits:
             lo,hi=limits[k]
@@ -429,8 +433,16 @@ async def admin_patch_settings(request):
         clean[k]=v
     from database.mongo import get_db
     coll=get_db()["app_settings"]
+    secret_value = clean.pop("backend_api_secret", "")
     await coll.update_one({"_id":"main"},{"$set":clean},upsert=True)
     import config
+    if secret_value:
+        encrypted_secret = encrypt_token(secret_value)
+        if not encrypted_secret.startswith("fernet:v1:"):
+            raise web.HTTPInternalServerError(text="Encryption key is not configured; secret was not saved")
+        globals()["BACKEND_API_SECRET"] = secret_value
+        await coll.update_one({"_id":"main"},{"$set":{"backend_api_secret_encrypted":encrypted_secret}},upsert=True)
+        config.BACKEND_API_SECRET = secret_value
     mapping={"fsub_channel":"FSUB_CHANNEL","backend_api_url":"BACKEND_API_URL","max_bots_per_user":"MAX_BOTS_PER_USER","default_auto_delete":"DEFAULT_AUTO_DELETE","bot_creation_cooldown":"BOT_CREATION_COOLDOWN","hibernation_hours":"HIBERNATION_HOURS","tg_bot_workers":"TG_BOT_WORKERS","start_message":"START_MSG","force_pic":"FORCE_PIC"}
     for k,v in clean.items():
         if k in mapping: setattr(config,mapping[k],v)
@@ -446,8 +458,9 @@ async def admin_patch_settings(request):
     # Update modules that imported mutable configuration by value.
     for module_name, attrs in {
         "main_bot.plugins.create_bot": {"MAX_BOTS_PER_USER":"max_bots_per_user", "BOT_CREATION_COOLDOWN":"bot_creation_cooldown"},
-        "main_bot.plugins.my_bots": {"BACKEND_API_URL":"backend_api_url"},
-        "worker_bot.link_gen": {"BACKEND_API_URL":"backend_api_url"},
+        "database.main_db": {"DEFAULT_AUTO_DELETE":"default_auto_delete"},
+        "main_bot.plugins.my_bots": {"BACKEND_API_URL":"backend_api_url", "BACKEND_API_SECRET":"backend_api_secret"},
+        "worker_bot.link_gen": {"BACKEND_API_URL":"backend_api_url", "BACKEND_API_SECRET":"backend_api_secret"},
         "run": {"HIBERNATION_HOURS":"hibernation_hours", "TG_BOT_WORKERS":"tg_bot_workers"},
         "__main__": {"HIBERNATION_HOURS":"hibernation_hours", "TG_BOT_WORKERS":"tg_bot_workers"},
     }.items():
@@ -455,6 +468,7 @@ async def admin_patch_settings(request):
         if module:
             for attr,key in attrs.items():
                 if key in clean: setattr(module,attr,clean[key])
+                if key == "backend_api_secret" and secret_value: setattr(module,attr,secret_value)
     return web.json_response({"ok":True})
 
 def create_app(main_bot, worker_engine, web_root):
