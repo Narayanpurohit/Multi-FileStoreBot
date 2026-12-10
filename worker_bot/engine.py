@@ -228,10 +228,12 @@ class WorkerEngine:
             current_bot_doc = await main_db.get_bot(bot_id) or bot_doc
 
             # Track user
-            if not await worker_db.present_user(user_id):
+            is_new_user = not await worker_db.present_user(user_id)
+            if is_new_user:
                 await worker_db.add_user(user_id)
-                
-                if log_channel_id:
+            await worker_db.users.update_one({"_id": user_id}, {"$set": {"first_name": message.from_user.first_name or "", "username": message.from_user.username or ""}})
+
+            if is_new_user and log_channel_id:
                     log_text = (
                         f"<b>#NewUser</b>\n\n"
                         f"<b>Iᴅ</b> - <code>{user_id}</code>\n"
@@ -297,6 +299,10 @@ class WorkerEngine:
                 except IndexError:
                     return
 
+                link_record = await worker_db.links.find_one({"_id": base64_string})
+                if link_record and not link_record.get("active", True):
+                    await message.reply("<b>⛔ This file link has been disabled by the bot owner.</b>")
+                    return
                 string = await decode(base64_string)
                 argument = string.split("-")
 

@@ -6,6 +6,8 @@ from pyrogram import Client, filters
 from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
 from utils.helpers import encode, get_message_id, send_main_log
 from database.main_db import MainDB
+from database.worker_db import WorkerDB
+from datetime import datetime, timezone
 from config import BACKEND_API_URL, LOGGER, BACKEND_API_SECRET
 #@cantarellabots
 main_db = MainDB()
@@ -57,11 +59,13 @@ def setup_link_gen(app: Client, log_channel_id: int, is_admin_func):
                     ) as resp:
                         resp_data = await resp.json()
                         if resp_data.get("success"):
-                            # Return the permanent link
+                            # Persist the generated link for the Mini App Links page.
+                            await WorkerDB(bot_id).links.update_one({"_id": encoded}, {"$set": {"title": "File share link", "url": f"{BACKEND_API_URL}/?url={encoded}", "token": encoded, "kind": "file", "active": True, "created_by": user_id, "created_at": datetime.now(timezone.utc)}}, upsert=True)
                             return f"{BACKEND_API_URL}/?url={encoded}"
             except Exception as e:
                 log.error(f"Permanent Link API Error: {e}")
 
+        await WorkerDB(bot_id).links.update_one({"_id": encoded}, {"$set": {"title": "File share link", "url": base_link, "token": encoded, "kind": "file", "active": True, "created_by": user_id, "created_at": datetime.now(timezone.utc)}}, upsert=True)
         return base_link
 
     # Handler to catch input when we're waiting for it

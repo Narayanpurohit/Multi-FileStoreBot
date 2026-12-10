@@ -25,6 +25,7 @@ class WorkerDB:
         self.request_fsub = db[f"{prefix}_request_fsub"]
         self.del_timer = db[f"{prefix}_del_timer"]
         self.verify = db[f"{prefix}_verify"]
+        self.links = db[f"{prefix}_links"]
 
     # =========================================================================
     # USER TRACKING

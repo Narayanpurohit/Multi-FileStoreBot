@@ -95,6 +95,7 @@ async def bot_stats(bot_id: int) -> dict:
         "channels": await db.channels.count_documents({}),
         "banned": await db.banned.count_documents({}),
         "verified": await db.verify.count_documents({}),
+        "links": await db.links.count_documents({}),
     }
 
 
@@ -338,6 +339,60 @@ async def delete_admin(request: web.Request):
     return web.json_response({"ok": True})
 
 
+async def get_users(request: web.Request):
+    user = await require_user(request)
+    bot = await owned_bot(request, user)
+    db = WorkerDB(int(bot["_id"]))
+    docs = await db.users.find().sort("_id", -1).to_list(length=1000)
+    banned_ids = set(await db.get_ban_users())
+    rows = [{"id": int(d["_id"]), "status": "banned" if int(d["_id"]) in banned_ids else "active", "first_name": d.get("first_name", ""), "username": d.get("username", "")} for d in docs]
+    return web.json_response({"users": rows, "total": len(rows)})
+
+
+async def update_user(request: web.Request):
+    user = await require_user(request)
+    bot = await owned_bot(request, user)
+    try: target_id = int(request.match_info["user_id"])
+    except ValueError: raise web.HTTPBadRequest(text="Invalid user ID")
+    payload = await request.json()
+    status = payload.get("status")
+    if status not in ("active", "banned"):
+        raise web.HTTPBadRequest(text="Status must be active or banned")
+    db = WorkerDB(int(bot["_id"]))
+    if not await db.present_user(target_id):
+        raise web.HTTPNotFound(text="User not found")
+    if status == "banned": await db.add_ban_user(target_id)
+    else: await db.del_ban_user(target_id)
+    return web.json_response({"ok": True, "user_id": target_id, "status": status})
+
+
+async def get_links(request: web.Request):
+    user = await require_user(request)
+    bot = await owned_bot(request, user)
+    db = WorkerDB(int(bot["_id"]))
+    docs = await db.links.find().sort("created_at", -1).to_list(length=1000)
+    return web.json_response({"links": [{"id": str(d.get("_id", "")), "title": d.get("title", "File share link"), "url": d.get("url", ""), "kind": d.get("kind", "file"), "active": bool(d.get("active", True)), "created_at": d.get("created_at").isoformat() if d.get("created_at") else None, "created_by": d.get("created_by")} for d in docs], "total": len(docs)})
+
+
+async def update_link(request: web.Request):
+    user = await require_user(request)
+    bot = await owned_bot(request, user)
+    link_id = request.match_info["link_id"]
+    payload = await request.json()
+    changes = {}
+    if "title" in payload:
+        title = payload["title"]
+        if not isinstance(title, str) or not title.strip() or len(title) > 100: raise web.HTTPBadRequest(text="Title must be 1-100 characters")
+        changes["title"] = title.strip()
+    if "active" in payload:
+        if not isinstance(payload["active"], bool): raise web.HTTPBadRequest(text="Active must be boolean")
+        changes["active"] = payload["active"]
+    if not changes: raise web.HTTPBadRequest(text="No link changes supplied")
+    result = await WorkerDB(int(bot["_id"])).links.update_one({"_id": link_id}, {"$set": changes})
+    if not result.matched_count: raise web.HTTPNotFound(text="Link not found")
+    return web.json_response({"ok": True})
+
+
 async def statistics(request: web.Request):
     user = await require_user(request)
     bot = await owned_bot(request, user)
@@ -391,7 +446,7 @@ async def admin_overview(request):
     bots = await main_db.bots.find({"is_deleted":{"$ne":True}}).to_list(length=None)
     engine=request.app["worker_engine"]
     active=sum(1 for b in bots if engine.get_worker(int(b["_id"])) is not None)
-    return web.json_response({"stats":{"main_users":await main_db.total_users(),"total_bots":len(bots),"active_bots":active,"stopped_bots":len(bots)-active}})
+    return web.json_response({"stats":{"main_users":await main_db.total_users(),"total_bots":len(bots),"active_bots":active,"stopped_bots":len(bots)-active,"total_links":sum([await WorkerDB(int(b["_id"])).links.count_documents({}) for b in bots])}})
 
 async def admin_bots(request):
     await admin_user(request)
@@ -501,6 +556,10 @@ def create_app(main_bot, worker_engine, web_root):
     app.router.add_post("/api/bots/{bot_id}/channels", add_channel)
     app.router.add_patch("/api/bots/{bot_id}/channels/{channel_id}", update_channel)
     app.router.add_delete("/api/bots/{bot_id}/channels/{channel_id}", delete_channel)
+    app.router.add_get("/api/bots/{bot_id}/users", get_users)
+    app.router.add_patch("/api/bots/{bot_id}/users/{user_id}", update_user)
+    app.router.add_get("/api/bots/{bot_id}/links", get_links)
+    app.router.add_patch("/api/bots/{bot_id}/links/{link_id}", update_link)
     app.router.add_get("/api/bots/{bot_id}/admins", get_admins)
     app.router.add_post("/api/bots/{bot_id}/admins", add_admin)
     app.router.add_delete("/api/bots/{bot_id}/admins/{admin_id}", delete_admin)
