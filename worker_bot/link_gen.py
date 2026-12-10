@@ -9,6 +9,7 @@ from database.main_db import MainDB
 from database.worker_db import WorkerDB
 from datetime import datetime, timezone
 from config import BACKEND_API_URL, LOGGER, BACKEND_API_SECRET
+from utils.security import decrypt_token
 #@cantarellabots
 main_db = MainDB()
 log = LOGGER(__name__)
@@ -33,13 +34,13 @@ def setup_link_gen(app: Client, log_channel_id: int, is_admin_func):
             _waiting.pop(user_id, None)
 
 
-    async def process_link(encoded: str, user_id: int, bot_id: int) -> str:
+    async def process_link(encoded: str, user_id: int, bot_id: int) -> tuple[str, str | None]:
         bot = await main_db.get_bot(bot_id)
         me = await app.get_me()
         base_link = f"https://t.me/{me.username}?start={encoded}"
 
         if not bot:
-            return base_link
+            return base_link, None
 
         settings = bot.get("settings", {})
         if settings.get("permanent_link") and BACKEND_API_URL:
@@ -61,12 +62,25 @@ def setup_link_gen(app: Client, log_channel_id: int, is_admin_func):
                         if resp_data.get("success"):
                             # Persist the generated link for the Mini App Links page.
                             await WorkerDB(bot_id).links.update_one({"_id": encoded}, {"$set": {"title": "File share link", "url": f"{BACKEND_API_URL}/?url={encoded}", "token": encoded, "kind": "file", "active": True, "created_by": user_id, "created_at": datetime.now(timezone.utc)}}, upsert=True)
-                            return f"{BACKEND_API_URL}/?url={encoded}"
+                            base_link = f"{BACKEND_API_URL}/?url={encoded}"
+                            shortener_cfg = bot.get("shortener") or {}
+                            if shortener_cfg.get("shortener_on_new_links"):
+                                from utils.shortener import shorten_url
+                                api_key = decrypt_token(shortener_cfg.get("api_key_encrypted", ""))
+                                short_link = await shorten_url(base_link, api_key, shortener_cfg.get("domain", ""))
+                                return base_link, (short_link if short_link != base_link else None)
+                            return base_link, None
             except Exception as e:
                 log.error(f"Permanent Link API Error: {e}")
 
         await WorkerDB(bot_id).links.update_one({"_id": encoded}, {"$set": {"title": "File share link", "url": base_link, "token": encoded, "kind": "file", "active": True, "created_by": user_id, "created_at": datetime.now(timezone.utc)}}, upsert=True)
-        return base_link
+        shortener_cfg = bot.get("shortener") or {}
+        if shortener_cfg.get("shortener_on_new_links"):
+            from utils.shortener import shorten_url
+            api_key = decrypt_token(shortener_cfg.get("api_key_encrypted", ""))
+            short_link = await shorten_url(base_link, api_key, shortener_cfg.get("domain", ""))
+            return base_link, (short_link if short_link != base_link else None)
+        return base_link, None
 
     # Handler to catch input when we're waiting for it
 #@cantarellabots
@@ -100,12 +114,15 @@ def setup_link_gen(app: Client, log_channel_id: int, is_admin_func):
 
         encoded = await encode(f"get-{msg_id * abs(log_channel_id)}")
         me = await client.get_me()
-        link = await process_link(encoded, user_id, me.id)
+        link, short_link = await process_link(encoded, user_id, me.id)
 
-        await message.reply(
-            f"<b>✅ Lɪɴᴋ Gᴇɴᴇʀᴀᴛᴇᴅ:\n\n<blockquote><code>{link}</code></blockquote></b>",
-            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔗 Oᴘᴇɴ Lɪɴᴋ", url=link)]])
-        )
+        if short_link:
+            text = f"<b>✅ 2 Lɪɴᴋs Gᴇɴᴇʀᴀᴛᴇᴅ:\n\nOʀɪɢɪɴᴀʟ Lɪɴᴋ:\n<blockquote><code>{link}</code></blockquote> Sʜᴏʀᴛ Lɪɴᴋ:\n<blockquote><code>{short_link}</code></blockquote></b>"
+            buttons = [[InlineKeyboardButton("🔗 Oʀɪɢɪɴᴀʟ", url=link), InlineKeyboardButton("⚡ Sʜᴏʀᴛ Lɪɴᴋ", url=short_link)]]
+        else:
+            text = f"<b>✅ Lɪɴᴋ Gᴇɴᴇʀᴀᴛᴇᴅ:\n\n<blockquote><code>{link}</code></blockquote></b>"
+            buttons = [[InlineKeyboardButton("🔗 Oᴘᴇɴ Lɪɴᴋ", url=link)]]
+        await message.reply(text, reply_markup=InlineKeyboardMarkup(buttons))
         await wait_msg.delete()
 
         # Log to main log channel
@@ -155,12 +172,15 @@ def setup_link_gen(app: Client, log_channel_id: int, is_admin_func):
         # Range link
         encoded = await encode(f"get-{first_id * abs(log_channel_id)}-{last_id * abs(log_channel_id)}")
         me = await client.get_me()
-        link = await process_link(encoded, user_id, me.id)
+        link, short_link = await process_link(encoded, user_id, me.id)
 
-        await message.reply(
-            f"<b>✅ Bᴀᴛᴄʜ Lɪɴᴋ Gᴇɴᴇʀᴀᴛᴇᴅ:\n\n<blockquote><code>{link}</code></blockquote></b>",
-            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔗 Oᴘᴇɴ Lɪɴᴋ", url=link)]])
-        )
+        if short_link:
+            text = f"<b>✅ 2 Lɪɴᴋs Gᴇɴᴇʀᴀᴛᴇᴅ:\n\nOʀɪɢɪɴᴀʟ Lɪɴᴋ:\n<blockquote><code>{link}</code></blockquote> Sʜᴏʀᴛ Lɪɴᴋ:\n<blockquote><code>{short_link}</code></blockquote></b>"
+            buttons = [[InlineKeyboardButton("🔗 Oʀɪɢɪɴᴀʟ", url=link), InlineKeyboardButton("⚡ Sʜᴏʀᴛ Lɪɴᴋ", url=short_link)]]
+        else:
+            text = f"<b>✅ Bᴀᴛᴄʜ Lɪɴᴋ Gᴇɴᴇʀᴀᴛᴇᴅ:\n\n<blockquote><code>{link}</code></blockquote></b>"
+            buttons = [[InlineKeyboardButton("🔗 Oᴘᴇɴ Lɪɴᴋ", url=link)]]
+        await message.reply(text, reply_markup=InlineKeyboardMarkup(buttons))
 
         # Log to main log channel
         log_msg = (
@@ -201,11 +221,14 @@ def setup_link_gen(app: Client, log_channel_id: int, is_admin_func):
                 else:
                     encoded = await encode(f"get-{first_id * abs(log_channel_id)}-{last_id * abs(log_channel_id)}")
                     me = await client.get_me()
-                    link = await process_link(encoded, user_id, me.id)
-                    await message.reply(
-                        f"<b>✅ Cᴜsᴛᴏᴍ Bᴀᴛᴄʜ Lɪɴᴋ Gᴇɴᴇʀᴀᴛᴇᴅ:\n\n<blockquote><code>{link}</code></blockquote></b>",
-                        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔗 Oᴘᴇɴ Lɪɴᴋ", url=link)]])
-                    )
+                    link, short_link = await process_link(encoded, user_id, me.id)
+                    if short_link:
+                        text = f"<b>✅ 2 Lɪɴᴋs Gᴇɴᴇʀᴀᴛᴇᴅ:\n\nOʀɪɢɪɴᴀʟ Lɪɴᴋ:\n<blockquote><code>{link}</code></blockquote> Sʜᴏʀᴛ Lɪɴᴋ:\n<blockquote><code>{short_link}</code></blockquote></b>"
+                        buttons = [[InlineKeyboardButton("🔗 Oʀɪɢɪɴᴀʟ", url=link), InlineKeyboardButton("⚡ Sʜᴏʀᴛ Lɪɴᴋ", url=short_link)]]
+                    else:
+                        text = f"<b>✅ Cᴜsᴛᴏᴍ Bᴀᴛᴄʜ Lɪɴᴋ Gᴇɴᴇʀᴀᴛᴇᴅ:\n\n<blockquote><code>{link}</code></blockquote></b>"
+                        buttons = [[InlineKeyboardButton("🔗 Oᴘᴇɴ Lɪɴᴋ", url=link)]]
+                    await message.reply(text, reply_markup=InlineKeyboardMarkup(buttons))
 
                     # Log to main log channel
                     log_msg = (

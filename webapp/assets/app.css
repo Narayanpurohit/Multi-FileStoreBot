@@ -95,3 +95,17 @@ footer{color:#71808d;margin-top:28px}
 #dashboard>.back{margin:0 17px 23px;color:#65bdf0}
 #worker-subpage>.back{margin:0 5px 23px}
 @media(max-width:560px){.worker-profile{margin-top:15px;margin-bottom:26px}.worker-profile-avatar{width:104px;height:104px}.worker-stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-left:15px;margin-right:15px}.worker-stats .stat{padding:10px 4px}.worker-stats .stat strong{font-size:18px}.worker-stats .stat span{font-size:8px}.worker-menu-row{min-height:67px;font-size:16px}.worker-sub-content{padding:17px 14px}}
+
+/* Slightly smaller, compact worker settings typography */
+.worker-profile h1{font-size:26px}
+.worker-profile-username{font-size:14px}
+.worker-menu-title{font-size:19px}
+.worker-menu-row{min-height:62px;font-size:14px;gap:14px;padding:10px 16px}
+.worker-menu-row .menu-icon{font-size:19px}
+.worker-menu-row b{font-size:24px}
+.worker-sub-title{font-size:20px}
+.worker-sub-content .field label{font-size:12px}
+.worker-sub-content .field input,.worker-sub-content .field textarea,.worker-sub-content .field select,.worker-sub-content .row-form input{font-size:13px;padding:10px}
+.worker-sub-content .toggle-row{font-size:11px;padding:10px 0}
+.worker-sub-content .save{font-size:13px;padding:10px 16px}
+.worker-sub-content .help-note{font-size:11px}

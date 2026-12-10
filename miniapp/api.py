@@ -79,6 +79,7 @@ def public_settings(bot: dict) -> dict:
         "settings": settings,
         "shortener": {
             "enabled": bool(shortener.get("enabled")),
+            "shortener_on_new_links": bool(shortener.get("shortener_on_new_links", False)),
             "domain": shortener.get("domain", ""),
             "api_key_set": bool(shortener.get("api_key_encrypted")),
             "verify_expire": int(shortener.get("verify_expire", 86400) or 86400),
@@ -265,14 +266,16 @@ async def patch_shortener(request: web.Request):
     bot = await owned_bot(request, user)
     payload = await request.json()
     bot_id = int(bot["_id"])
-    allowed = {"enabled", "domain", "api_key", "verify_expire", "tutorial_enabled", "tutorial_link"}
+    allowed = {"enabled", "shortener_on_new_links", "domain", "api_key", "verify_expire", "tutorial_enabled", "tutorial_link"}
     if not isinstance(payload, dict) or not payload or set(payload) - allowed:
         raise web.HTTPBadRequest(text="Invalid shortener fields")
     current = bot.get("shortener") or {}
     effective_key = payload.get("api_key") or current.get("api_key_encrypted")
     effective_domain = payload.get("domain", current.get("domain", ""))
     for key, value in payload.items():
-        if key == "enabled":
+        if key == "shortener_on_new_links" and value and (not effective_key or not effective_domain):
+            raise web.HTTPBadRequest(text="Set shortener API key and domain before enabling link shortening")
+        if key in ("enabled", "shortener_on_new_links"):
             if not isinstance(value, bool):
                 raise web.HTTPBadRequest(text="enabled must be boolean")
             if value and (not effective_key or not effective_domain):

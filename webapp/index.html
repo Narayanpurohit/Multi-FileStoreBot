@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b2028">
+  <title>Manage My Bots</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="/assets/app.css?v=20261210f">
+</head>
+<body>
+
+  <main class="shell">
+    <section id="welcome" class="welcome profile-welcome">
+      <div class="main-bot-avatar" id="main-bot-avatar">M</div>
+      <h1 id="main-bot-name">Main Bot</h1>
+      <div class="main-bot-username" id="main-bot-username">@bot_username</div>
+      <p>Manage your worker bots from one place.</p>
+    </section>
+    <div id="notice" class="notice hidden"></div>
+    <section id="bot-list" class="bot-list-section">
+      <div class="section-head"><h2>My bots</h2><span id="bot-count" class="count">—</span></div>
+      <div id="bots" class="bot-list"><div class="loading">Connecting to Telegram…</div></div>
+    </section>
+    <section id="dashboard" class="hidden">
+      <button class="back" id="back">← Back</button>
+      <div id="worker-home">
+        <div class="worker-profile">
+          <div class="worker-profile-avatar" id="worker-profile-avatar">B</div>
+          <h1 id="bot-name">Worker Bot</h1>
+          <div class="worker-profile-username" id="bot-username">@worker</div>
+        </div>
+        <div class="worker-stats" id="quick-stats"></div>
+        <div class="action-row">
+          <button class="action primary" id="start-action">▶ Start</button>
+          <button class="action danger" id="stop-action">■ Stop</button>
+          <button class="action" id="restart-action">↻ Restart</button>
+        </div>
+        <div class="worker-menu-title">Settings</div>
+        <div class="worker-menu" id="worker-menu">
+          <button class="worker-menu-row" data-menu="fsub"><span class="menu-icon">▣</span><span>Force Sub</span><b>›</b></button>
+          <button class="worker-menu-row" data-menu="admins"><span class="menu-icon">♙</span><span>Admins</span><b>›</b></button>
+          <button class="worker-menu-row" data-menu="shortener"><span class="menu-icon">↗</span><span>Shortener Settings</span><b>›</b></button>
+          <button class="worker-menu-row" data-menu="advanced"><span class="menu-icon">⚙</span><span>Advanced</span><b>›</b></button>
+        </div>
+      </div>
+      <section id="worker-subpage" class="hidden">
+        <button class="back" id="worker-sub-back">← Settings</button>
+        <h2 id="worker-sub-title" class="worker-sub-title">Settings</h2>
+        <div id="tab-content" class="worker-sub-content"></div>
+      </section>
+    </section>
+    <section id="admin-entry" class="hidden panel" style="margin-top:18px"><button class="save" id="open-admin">⚙ Admin Dashboard</button></section>
+    <section id="admin-dashboard" class="hidden">
+      <button class="back" id="admin-back">← My bots</button>
+      <div class="bot-heading"><div><div class="eyebrow">OWNER CONTROL CENTER</div><h2>Admin Dashboard</h2></div><div class="bot-emblem">◆</div></div>
+      <nav class="tabs" id="admin-tabs"><button class="tab active" data-admin-tab="stats">Stats</button><button class="tab" data-admin-tab="bots">All Bots</button><button class="tab" data-admin-tab="settings">Main Bot Settings</button></nav>
+      <div id="admin-content" class="panel tab-panel"></div>
+    </section>
+    <footer>SECURE SESSION <span>•</span> POWERED BY TELEGRAM</footer>
+  </main>
+  <script src="/assets/app.js?v=20261210f"></script>
+</body>
+</html>
