@@ -343,7 +343,7 @@ async def get_users(request: web.Request):
     user = await require_user(request)
     bot = await owned_bot(request, user)
     db = WorkerDB(int(bot["_id"]))
-    docs = await db.users.find().sort("_id", -1).to_list(length=1000)
+    docs = await db.users.find().sort("_id", -1).to_list(length=None)
     banned_ids = set(await db.get_ban_users())
     rows = [{"id": int(d["_id"]), "status": "banned" if int(d["_id"]) in banned_ids else "active", "first_name": d.get("first_name", ""), "username": d.get("username", "")} for d in docs]
     return web.json_response({"users": rows, "total": len(rows)})
@@ -370,7 +370,7 @@ async def get_links(request: web.Request):
     user = await require_user(request)
     bot = await owned_bot(request, user)
     db = WorkerDB(int(bot["_id"]))
-    docs = await db.links.find().sort("created_at", -1).to_list(length=1000)
+    docs = await db.links.find().sort("created_at", -1).to_list(length=None)
     return web.json_response({"links": [{"id": str(d.get("_id", "")), "title": d.get("title", "File share link"), "url": d.get("url", ""), "kind": d.get("kind", "file"), "active": bool(d.get("active", True)), "created_at": d.get("created_at").isoformat() if d.get("created_at") else None, "created_by": d.get("created_by")} for d in docs], "total": len(docs)})
 
 
