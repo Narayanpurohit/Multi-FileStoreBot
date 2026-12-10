@@ -109,6 +109,12 @@ async def auth(request: web.Request):
         raise web.HTTPUnauthorized(text=str(exc))
     if await main_db.ban_user_exist(user["id"]):
         raise web.HTTPForbidden(text="Your account is restricted")
+    main_profile = {"name": "File Store Bot", "username": "", "id": 0}
+    try:
+        me = await request.app["main_bot"].get_me()
+        main_profile = {"name": me.first_name or "File Store Bot", "username": me.username or "", "id": me.id}
+    except Exception:
+        log.exception("Could not load main bot profile for Mini App")
     return web.json_response({
         "ok": True,
         "user": {
@@ -118,6 +124,7 @@ async def auth(request: web.Request):
             "username": user.get("username", ""),
             "photo_url": user.get("photo_url", ""),
         },
+        "main_bot": main_profile,
     })
 
 

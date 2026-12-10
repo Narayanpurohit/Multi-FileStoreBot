@@ -3,27 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#090d19">
-  <title>FileStore Control Center</title>
+  <meta name="theme-color" content="#1b2028">
+  <title>Manage My Bots</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/app.css?v=20261210a">
 </head>
 <body>
-  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+
   <main class="shell">
-    <header class="topbar">
-      <div class="brand"><div class="brand-mark">N</div><div><div class="brand-title">NEXUS <span>CONTROL</span></div><div class="brand-sub">FILESTORE MANAGEMENT</div></div></div>
-      <div class="avatar" id="avatar">U</div>
-    </header>
-    <section id="welcome" class="welcome">
-      <div class="eyebrow"><i></i> TELEGRAM MINI APP</div>
-      <h1>Your bots.<br><em>Your control.</em></h1>
-      <p>Manage every worker bot from one secure dashboard.</p>
+    <section id="welcome" class="welcome profile-welcome">
+      <div class="main-bot-avatar" id="main-bot-avatar">M</div>
+      <h1 id="main-bot-name">Main Bot</h1>
+      <div class="main-bot-username" id="main-bot-username">@bot_username</div>
+      <p>Manage your worker bots from one place.</p>
     </section>
     <div id="notice" class="notice hidden"></div>
-    <section id="bot-list" class="panel">
-      <div class="section-head"><div><div class="eyebrow">WORKSPACE</div><h2>My bots</h2></div><span id="bot-count" class="count">—</span></div>
-      <div id="bots" class="bot-grid"><div class="loading">Connecting to Telegram…</div></div>
+    <section id="bot-list" class="bot-list-section">
+      <label class="bot-search"><span>⌕</span><input id="bot-search" type="search" placeholder="Search" autocomplete="off"></label>
+      <div class="section-head"><h2>My bots</h2><span id="bot-count" class="count">—</span></div>
+      <div id="bots" class="bot-list"><div class="loading">Connecting to Telegram…</div></div>
     </section>
     <section id="dashboard" class="hidden">
       <button class="back" id="back">← All bots</button>
@@ -55,6 +53,6 @@
     </section>
     <footer>SECURE SESSION <span>•</span> POWERED BY TELEGRAM</footer>
   </main>
-  <script src="/assets/app.js"></script>
+  <script src="/assets/app.js?v=20261210a"></script>
 </body>
 </html>
