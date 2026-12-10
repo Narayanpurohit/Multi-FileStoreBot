@@ -23,7 +23,11 @@ async function boot() {
     const profile=data.main_bot||{};
     $("main-bot-name").textContent=profile.name||"Main Bot";
     $("main-bot-username").textContent=profile.username?"@"+profile.username:"Main Bot";
-    $("main-bot-avatar").textContent=(profile.name||"M").trim().slice(0,1).toUpperCase();
+    const initial=(profile.name||"M").trim().slice(0,1).toUpperCase();
+    $("main-bot-avatar").dataset.initial=initial;
+    $("main-bot-avatar").innerHTML=profile.photo_url?'<img src="'+esc(profile.photo_url)+'" alt="Main bot profile">':esc(initial);
+    const mainAvatarImg=$("main-bot-avatar").querySelector("img");
+    if(mainAvatarImg)mainAvatarImg.onerror=()=>{$("main-bot-avatar").textContent=initial;};
     await loadBots();
   } catch(e) { notice(e.message); $("bots").innerHTML = '<div class="empty">Could not authenticate. Close and reopen the Mini App from Telegram.</div>'; }
 }
@@ -31,18 +35,17 @@ async function loadBots() {
   const data = await api("/api/my-bots"); state.bots=data.bots||[];
   $("bot-count").textContent=state.bots.length+" BOTS";
   renderBotList();
-  const search=$("bot-search");
-  if(search && !search.dataset.bound){search.dataset.bound="1";search.addEventListener("input",renderBotList);}
 }
 
 function renderBotList(){
-  const q=($("bot-search")?.value||"").trim().toLowerCase();
-  const rows=state.bots.filter(b=>(b.username||"").toLowerCase().includes(q)||String(b.id).includes(q));
+  const rows=state.bots;
   $("bots").innerHTML=rows.length?rows.map(b=>{
     const name=(b.username||"Unknown Bot").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase());
     const initial=(name||"B").slice(0,1).toUpperCase();
-    return '<button class="bot-row" data-id="'+b.id+'"><span class="worker-avatar">'+esc(initial)+'</span><span class="worker-info"><strong>'+esc(name)+'</strong><small>@'+esc(b.username)+'</small></span><span class="status-dot '+(b.running?'online':'offline')+'" aria-label="'+(b.running?'Running':'Stopped')+'" title="'+(b.running?'Running':'Stopped')+'"></span><span class="row-chevron">›</span></button>';
-  }).join(""):'<div class="empty">'+(state.bots.length?'No bots match your search.':'No worker bots found on this account yet.')+'</div>';
+    const avatar=b.photo_url?'<img src="'+esc(b.photo_url)+'" alt="">':esc(initial);
+    return '<button class="bot-row" data-id="'+b.id+'"><span class="worker-avatar" data-initial="'+esc(initial)+'">'+avatar+'</span><span class="worker-info"><strong>'+esc(name)+'</strong><small>@'+esc(b.username)+'</small></span><span class="status-dot '+(b.running?'online':'offline')+'" aria-label="'+(b.running?'Running':'Stopped')+'" title="'+(b.running?'Running':'Stopped')+'"></span><span class="row-chevron">›</span></button>';
+  }).join(""):'<div class="empty">'+(state.bots.length?'No bots found.':'No worker bots found on this account yet.')+'</div>';
+  document.querySelectorAll(".worker-avatar img").forEach(img=>img.onerror=()=>{const box=img.parentElement;box.textContent=box.dataset.initial||"B";});
   document.querySelectorAll(".bot-row").forEach(el=>el.onclick=()=>openBot(el.dataset.id));
 }
 

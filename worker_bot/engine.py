@@ -600,6 +600,8 @@ class WorkerEngine:
             ])
 
             me = await app.get_me()
+            from utils.avatar_cache import cache_bot_avatar
+            await cache_bot_avatar(app, me.id, label="worker")
             log.info(f"Worker started: @{me.username} (ID: {bot_id})")
 
             async with self._lock:

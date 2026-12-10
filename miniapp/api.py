@@ -112,7 +112,10 @@ async def auth(request: web.Request):
     main_profile = {"name": "File Store Bot", "username": "", "id": 0}
     try:
         me = await request.app["main_bot"].get_me()
-        main_profile = {"name": me.first_name or "File Store Bot", "username": me.username or "", "id": me.id}
+        from pathlib import Path
+        avatar = Path(request.app["web_root"]) / "avatars" / f"main_{me.id}.jpg"
+        main_profile = {"name": me.first_name or "File Store Bot", "username": me.username or "", "id": me.id,
+                        "photo_url": f"https://panel.nkurl.online/avatars/{avatar.name}?v={avatar.stat().st_mtime_ns}" if avatar.exists() else ""}
     except Exception:
         log.exception("Could not load main bot profile for Mini App")
     return web.json_response({
@@ -138,11 +141,14 @@ async def my_bots(request: web.Request):
     for bot in bots:
         bot_id = int(bot["_id"])
         stats = await bot_stats(bot_id)
+        from pathlib import Path
+        avatar = Path(request.app["web_root"]) / "avatars" / f"worker_{bot_id}.jpg"
         result.append({
             "id": bot_id,
             "username": bot.get("bot_username", "unknown"),
             "is_active": bool(bot.get("is_active")),
             "running": engine.get_worker(bot_id) is not None,
+            "photo_url": f"https://panel.nkurl.online/avatars/{avatar.name}?v={avatar.stat().st_mtime_ns}" if avatar.exists() else "",
             "created_at": bot.get("created_at").isoformat() if bot.get("created_at") else None,
             "stats": stats,
         })
@@ -575,4 +581,7 @@ def create_app(main_bot, worker_engine, web_root):
     app.router.add_get("/", index)
     app.router.add_get("/index.html", index)
     app.router.add_static("/assets/", str(app["web_root"] / "assets"), show_index=False)
+    avatar_dir = app["web_root"] / "avatars"
+    avatar_dir.mkdir(parents=True, exist_ok=True)
+    app.router.add_static("/avatars/", str(avatar_dir), show_index=False)
     return app

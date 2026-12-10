@@ -167,6 +167,8 @@ async def main():
         ])
 
         me = await main_bot.get_me()
+        from utils.avatar_cache import cache_bot_avatar
+        await cache_bot_avatar(main_bot, me.id, label="main")
         log.info(f"Main bot started: @{me.username}")
 
     except Exception as e:
