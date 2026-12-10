@@ -1,4 +1,5 @@
 """Authenticated aiohttp API for the Telegram Mini App."""
+import calendar
 import hashlib
 import hmac
 import json
@@ -437,6 +438,9 @@ async def get_users(request: web.Request):
                 verified_at = verified_at.replace(tzinfo=timezone.utc)
             expires_at = verified_at.timestamp() + expire_seconds
             verified = expires_at > time.time()
+        premium_doc = await db.premium.find_one({"_id": uid})
+        premium_until = int(premium_doc.get("premium_until", 0) or 0) if premium_doc else 0
+        premium_active = premium_until > int(time.time())
         rows.append({
             "id": uid,
             "status": "banned" if uid in banned_ids else "active",
@@ -444,6 +448,9 @@ async def get_users(request: web.Request):
             "username": d.get("username", ""),
             "verified": verified,
             "verified_until": datetime.fromtimestamp(expires_at, timezone.utc).isoformat() if expires_at else None,
+            "premium": premium_active,
+            "premium_until": premium_until or None,
+            "premium_plan": premium_doc.get("plan_index") if premium_doc and premium_active else None,
         })
     return web.json_response({"users": rows, "total": len(rows)})
 
@@ -466,6 +473,36 @@ async def update_user(request: web.Request):
         await db.add_ban_user(target_id)
     else:
         await db.del_ban_user(target_id)
+    if "premium_plan" in payload:
+        plan_value = payload.get("premium_plan")
+        if plan_value in (None, "", "none"):
+            await db.premium.delete_one({"_id": target_id})
+        else:
+            try:
+                plan_index = int(plan_value)
+                plans = (bot.get("settings") or {}).get("premium_plans") or [
+                    {"price": 0, "duration": 7, "unit": "day"},
+                    {"price": 0, "duration": 1, "unit": "month"},
+                    {"price": 0, "duration": 3, "unit": "month"},
+                ]
+                plan = plans[plan_index]
+            except (TypeError, ValueError, IndexError):
+                raise web.HTTPBadRequest(text="Invalid Premium plan selection")
+            duration = int(plan.get("duration", 1))
+            now = int(time.time())
+            existing = await db.premium.find_one({"_id": target_id})
+            base = max(now, int(existing.get("premium_until", 0) or 0)) if existing else now
+            if plan.get("unit") == "month":
+                from datetime import datetime, timezone
+                dt = datetime.fromtimestamp(base, timezone.utc)
+                month_index = dt.month - 1 + duration
+                year, month = dt.year + month_index // 12, month_index % 12 + 1
+                day = min(dt.day, calendar.monthrange(year, month)[1])
+                expires = int(dt.replace(year=year, month=month, day=day).timestamp())
+            else:
+                days = duration if plan.get("unit") == "day" else duration * 7
+                expires = base + days * 86400
+            await db.premium.update_one({"_id": target_id}, {"$set": {"plan_index": plan_index, "premium_until": expires, "granted_at": now}}, upsert=True)
     return web.json_response({"ok": True, "user_id": target_id, "status": status})
 
 
@@ -482,6 +519,7 @@ async def delete_user(request: web.Request):
     await db.users.delete_one({"_id": target_id})
     await db.banned.delete_one({"_id": target_id})
     await db.verify.delete_one({"_id": target_id})
+    await db.premium.delete_one({"_id": target_id})
     return web.json_response({"ok": True, "user_id": target_id})
 
 

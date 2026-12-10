@@ -1,6 +1,7 @@
 #@cantarellabots
 
 import asyncio
+import time
 from pyrogram import Client, filters, ContinuePropagation
 from pyrogram.handlers import MessageHandler, CallbackQueryHandler
 from pyrogram.enums import ParseMode
@@ -332,7 +333,10 @@ class WorkerEngine:
                     expire_secs = shortener_cfg.get("verify_expire", 86400)
                     is_admin_user = await is_admin(user_id)
 
-                    if not is_admin_user and not await worker_db.is_verified(user_id, expire_secs):
+                    premium_record = await worker_db.premium.find_one({"_id": user_id})
+                    premium_until = int((premium_record or {}).get("premium_until", 0) or 0)
+                    is_premium_user = premium_until > int(time.time())
+                    if not is_admin_user and not is_premium_user and not await worker_db.is_verified(user_id, expire_secs):
                         # Build verify URL — shorten the bot's start link so user must visit shortener
                         me = await client.get_me()
                         verify_url = f"https://t.me/{me.username}?start=verify"
