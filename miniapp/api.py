@@ -391,15 +391,39 @@ async def get_users(request: web.Request):
     db = WorkerDB(int(bot["_id"]))
     docs = await db.users.find().sort("_id", -1).to_list(length=None)
     banned_ids = set(await db.get_ban_users())
-    rows = [{"id": int(d["_id"]), "status": "banned" if int(d["_id"]) in banned_ids else "active", "first_name": d.get("first_name", ""), "username": d.get("username", "")} for d in docs]
+    shortener = bot.get("shortener") or {}
+    expire_seconds = int(shortener.get("verify_expire", 86400) or 86400)
+    from datetime import datetime, timezone
+    rows = []
+    for d in docs:
+        uid = int(d["_id"])
+        verification = await db.verify.find_one({"_id": uid})
+        verified_at = verification.get("verified_at") if verification else None
+        expires_at = None
+        verified = False
+        if verified_at:
+            if verified_at.tzinfo is None:
+                verified_at = verified_at.replace(tzinfo=timezone.utc)
+            expires_at = verified_at.timestamp() + expire_seconds
+            verified = expires_at > time.time()
+        rows.append({
+            "id": uid,
+            "status": "banned" if uid in banned_ids else "active",
+            "first_name": d.get("first_name", ""),
+            "username": d.get("username", ""),
+            "verified": verified,
+            "verified_until": datetime.fromtimestamp(expires_at, timezone.utc).isoformat() if expires_at else None,
+        })
     return web.json_response({"users": rows, "total": len(rows)})
 
 
 async def update_user(request: web.Request):
     user = await require_user(request)
     bot = await owned_bot(request, user)
-    try: target_id = int(request.match_info["user_id"])
-    except ValueError: raise web.HTTPBadRequest(text="Invalid user ID")
+    try:
+        target_id = int(request.match_info["user_id"])
+    except ValueError:
+        raise web.HTTPBadRequest(text="Invalid user ID")
     payload = await request.json()
     status = payload.get("status")
     if status not in ("active", "banned"):
@@ -407,9 +431,27 @@ async def update_user(request: web.Request):
     db = WorkerDB(int(bot["_id"]))
     if not await db.present_user(target_id):
         raise web.HTTPNotFound(text="User not found")
-    if status == "banned": await db.add_ban_user(target_id)
-    else: await db.del_ban_user(target_id)
+    if status == "banned":
+        await db.add_ban_user(target_id)
+    else:
+        await db.del_ban_user(target_id)
     return web.json_response({"ok": True, "user_id": target_id, "status": status})
+
+
+async def delete_user(request: web.Request):
+    user = await require_user(request)
+    bot = await owned_bot(request, user)
+    try:
+        target_id = int(request.match_info["user_id"])
+    except ValueError:
+        raise web.HTTPBadRequest(text="Invalid user ID")
+    db = WorkerDB(int(bot["_id"]))
+    if not await db.present_user(target_id):
+        raise web.HTTPNotFound(text="User not found")
+    await db.users.delete_one({"_id": target_id})
+    await db.banned.delete_one({"_id": target_id})
+    await db.verify.delete_one({"_id": target_id})
+    return web.json_response({"ok": True, "user_id": target_id})
 
 
 async def get_links(request: web.Request):
@@ -604,6 +646,7 @@ def create_app(main_bot, worker_engine, web_root):
     app.router.add_delete("/api/bots/{bot_id}/channels/{channel_id}", delete_channel)
     app.router.add_get("/api/bots/{bot_id}/users", get_users)
     app.router.add_patch("/api/bots/{bot_id}/users/{user_id}", update_user)
+    app.router.add_delete("/api/bots/{bot_id}/users/{user_id}", delete_user)
     app.router.add_get("/api/bots/{bot_id}/links", get_links)
     app.router.add_patch("/api/bots/{bot_id}/links/{link_id}", update_link)
     app.router.add_get("/api/bots/{bot_id}/admins", get_admins)

@@ -109,3 +109,32 @@ footer{color:#71808d;margin-top:28px}
 .worker-sub-content .toggle-row{font-size:11px;padding:10px 0}
 .worker-sub-content .save{font-size:13px;padding:10px 16px}
 .worker-sub-content .help-note{font-size:11px}
+
+/* Compact touch targets and worker user management */
+#dashboard .action{min-height:38px;padding:8px 6px;font-size:11px;border-radius:9px}
+#dashboard .worker-menu-row{min-height:54px;padding:8px 14px;font-size:13px;gap:12px}
+#dashboard .worker-menu-row .menu-icon{font-size:18px}
+#dashboard .worker-menu-row b{font-size:22px}
+#dashboard .worker-sub-content .save,#dashboard .worker-sub-content button{min-height:32px;padding:7px 11px;font-size:12px}
+.users-toolbar{display:flex;align-items:center;gap:9px;margin:4px 0 14px}
+.users-toolbar input{min-width:0;flex:1;background:#111a25;border:1px solid #35414d;border-radius:9px;padding:10px 11px;color:#f4f6f8;font:12px Roboto,system-ui}
+.managed-users-list{display:grid;gap:9px}
+.managed-user{border:1px solid #303b46;border-radius:11px;background:#222b35;padding:11px}
+.managed-user-top{display:flex;align-items:center;gap:9px}
+.managed-user-name{min-width:0;flex:1;display:grid;gap:3px}
+.managed-user-name strong{font-size:13px;color:#f3f5f7;overflow-wrap:anywhere}
+.managed-user-name small{font-size:10px;color:#9eabb7;overflow-wrap:anywhere}
+.managed-user-name .verified-expiry{color:#48cf82;font-size:9px}
+.managed-user-name .not-verified{color:#e7a45b;font-size:9px}
+.user-status{font-size:9px;color:#49d083;white-space:nowrap}
+.user-status.banned{color:#ef7777}
+.user-edit{border:0;border-radius:7px;background:#344352;color:#eef4f8;padding:7px 10px;font-size:11px}
+.user-edit-panel{border-top:1px solid #35414d;margin-top:10px;padding-top:10px}
+.user-edit-panel .field{margin-bottom:9px}
+.user-edit-panel .field label{font-size:10px;margin-bottom:5px}
+.user-edit-panel .field input,.user-edit-panel .field select{padding:8px 9px;font-size:11px;min-height:34px}
+.user-edit-panel .field input[readonly]{opacity:.75}
+.user-edit-actions{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
+.user-edit-actions button{min-width:82px}
+.user-edit-actions .delete-user{background:#633b40;color:#ffb4b4;border:0;border-radius:8px}
+.user-edit-actions .user-save{margin-left:auto}

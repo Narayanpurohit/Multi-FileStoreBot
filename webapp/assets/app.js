@@ -73,10 +73,11 @@ $("worker-menu").addEventListener("click",e=>{const row=e.target.closest("[data-
 $("worker-sub-back").onclick=()=>{$("worker-subpage").classList.add("hidden");$("worker-home").classList.remove("hidden");};
 async function openWorkerSection(section){
   $("worker-home").classList.add("hidden");$("worker-subpage").classList.remove("hidden");
-  const names={fsub:"Force Sub",admins:"Admins",shortener:"Shortener Settings",advanced:"Advanced"};
+  const names={users:"Users",fsub:"Force Sub",admins:"Admins",shortener:"Shortener Settings",advanced:"Advanced"};
   $("worker-sub-title").textContent=names[section]||"Settings";
   const c=$("tab-content");c.innerHTML='<div class="loading">Loading settings…</div>';
   try{
+    if(section==="users"){const d=await api("/api/bots/"+state.bot.id+"/users");state.users=d.users||[];renderWorkerUsers();}
     if(section==="fsub"){const d=await api("/api/bots/"+state.bot.id+"/channels");state.channels=d.channels||[];renderFsub();}
     if(section==="admins"){const d=await api("/api/bots/"+state.bot.id+"/admins");state.admins=d.admins||[];renderWorkerAdmins();}
     if(section==="advanced"){
@@ -97,6 +98,25 @@ function renderFsub(){
  $("fsub-form").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{await api("/api/bots/"+state.bot.id+"/channels","POST",{channel_id:f.get("channel"),mode:f.get("mode")});await openWorkerSection("fsub");notice("Channel added.");}catch(err){notice(err.message,"error");}};
  c.querySelectorAll("[data-fsub-mode]").forEach(el=>el.onchange=async()=>{try{await api("/api/bots/"+state.bot.id+"/channels/"+el.dataset.fsubMode,"PATCH",{mode:el.value});notice("Force-sub mode updated.");}catch(err){notice(err.message,"error");}});
  c.querySelectorAll("[data-fsub-delete]").forEach(el=>el.onclick=async()=>{try{await api("/api/bots/"+state.bot.id+"/channels/"+el.dataset.fsubDelete,"DELETE");await openWorkerSection("fsub");notice("Channel removed.");}catch(err){notice(err.message,"error");}});
+}
+function renderWorkerUsers(){
+ const c=$("tab-content");
+ const draw=()=>{
+  const q=(c.querySelector("#user-search")?.value||"").trim().toLowerCase();
+  const rows=(state.users||[]).filter(u=>!q||String(u.id).includes(q)||(u.first_name||"").toLowerCase().includes(q)||(u.username||"").toLowerCase().includes(q));
+  c.querySelector("#users-list").innerHTML=rows.length?rows.map(u=>{
+   const valid=u.verified&&u.verified_until;
+   const expiry=valid?new Date(u.verified_until):null;
+   const expiryText=expiry&&!Number.isNaN(expiry.getTime())?("Verified until "+expiry.toLocaleString()):"Not verified";
+   return '<article class="managed-user"><div class="managed-user-top"><div class="managed-user-name"><strong>'+esc(u.first_name||"Telegram user")+'</strong><small>@'+esc(u.username||"—")+' · ID '+esc(u.id)+'</small>'+(valid?'<small class="verified-expiry">'+esc(expiryText)+'</small>':'<small class="not-verified">Not verified / expired</small>')+'</div><span class="user-status '+(u.status==="banned"?'banned':'')+'">'+(u.status==="banned"?'BANNED':'ACTIVE')+'</span><button class="user-edit" data-user-edit="'+u.id+'">Edit</button></div><div class="user-edit-panel hidden" id="user-edit-'+u.id+'"><div class="field"><label>Name (read only)</label><input value="'+esc(u.first_name||"")+'" readonly></div><div class="field"><label>Username (read only)</label><input value="'+esc(u.username||"")+'" readonly></div><div class="field"><label>User ID (read only)</label><input value="'+esc(u.id)+'" readonly></div><div class="field"><label>Verification</label><input value="'+esc(expiryText)+'" readonly></div><div class="field"><label>Ban status</label><select id="user-ban-'+u.id+'"><option value="active" '+(u.status==="active"?'selected':'')+'>Not banned</option><option value="banned" '+(u.status==="banned"?'selected':'')+'>Banned</option></select></div><div class="user-edit-actions"><button class="delete-user" data-user-delete="'+u.id+'">Delete</button><button class="save user-save" data-user-save="'+u.id+'">Save</button></div></div></article>';
+  }).join(""):'<div class="empty">No matching users.</div>';
+  c.querySelectorAll("[data-user-edit]").forEach(b=>b.onclick=()=>c.querySelector("#user-edit-"+b.dataset.userEdit).classList.toggle("hidden"));
+  c.querySelectorAll("[data-user-save]").forEach(b=>b.onclick=async()=>{const id=b.dataset.userSave;try{await api("/api/bots/"+state.bot.id+"/users/"+id,"PATCH",{status:c.querySelector("#user-ban-"+id).value});notice("User updated.");const d=await api("/api/bots/"+state.bot.id+"/users");state.users=d.users||[];draw();}catch(e){notice(e.message,"error");}});
+  c.querySelectorAll("[data-user-delete]").forEach(b=>b.onclick=async()=>{const id=b.dataset.userDelete;if(!confirm("Delete this user and their verification/ban records?"))return;try{await api("/api/bots/"+state.bot.id+"/users/"+id,"DELETE");notice("User deleted.");const d=await api("/api/bots/"+state.bot.id+"/users");state.users=d.users||[];draw();}catch(e){notice(e.message,"error");}});
+ };
+ c.innerHTML='<div class="users-toolbar"><input id="user-search" type="search" placeholder="Search name, username or user ID"><span class="count">'+(state.users||[]).length+' USERS</span></div><div id="users-list" class="managed-users-list"></div>';
+ c.querySelector("#user-search").addEventListener("input",draw);
+ draw();
 }
 function renderWorkerAdmins(){
  const c=$("tab-content");c.innerHTML='<form id="worker-admin-form" class="row-form"><input name="uid" type="number" placeholder="Telegram user ID" required><button class="save">Add admin</button></form><div class="item-list">'+(state.admins.length?state.admins.map(id=>'<div class="item"><span>Telegram ID <b>'+esc(id)+'</b></span><button data-worker-admin-delete="'+id+'">Remove</button></div>').join(""):'<div class="empty">No additional admins.</div>')+'</div>';
