@@ -162,3 +162,6 @@ flink_logic_original.py
 
 
 .venv310/
+
+/webapp/avatars/*.jpg
+/webapp/avatars/.*.download
