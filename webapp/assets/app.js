@@ -110,7 +110,6 @@ function renderAdvanced(){
  $("worker-short-form").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),data={enabled:f.has("enabled"),domain:f.get("domain"),verify_expire:Number(f.get("verify_expire"))*3600,tutorial_enabled:f.has("tutorial_enabled"),tutorial_link:f.get("tutorial_link")};if(f.get("api_key"))data.api_key=f.get("api_key");try{state.shortener=await api("/api/bots/"+state.bot.id+"/shortener","PATCH",data);notice("Shortener saved.");}catch(err){notice(err.message,"error");}};
 }
 $("back").onclick=()=>{$("dashboard").classList.add("hidden");$("bot-list").classList.remove("hidden");$("welcome").classList.remove("hidden");state.bot=null;loadBots();};
-$("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)selectTab(b.dataset.tab);});
 async function selectTab(tab){
   state.tab=tab;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
   try {
