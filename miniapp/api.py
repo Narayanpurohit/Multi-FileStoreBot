@@ -18,6 +18,7 @@ main_db = MainDB()
 ALLOWED_SETTINGS = {
     "auto_delete_time", "protect_content", "custom_caption",
     "start_pic", "start_message", "force_pic", "permanent_link",
+    "bot_title", "update_channel", "support_group",
 }
 MAX_INIT_AGE = 24 * 60 * 60
 
@@ -160,9 +161,28 @@ async def get_bot(request: web.Request):
     bot = await owned_bot(request, user)
     bot_id = int(bot["_id"])
     engine = request.app["worker_engine"]
+    profile_name = (bot.get("settings") or {}).get("bot_title") or (bot.get("bot_username", "unknown").split("@")[0])
+    photo_url = ""
+    worker = engine.get_worker(bot_id)
+    if worker:
+        try:
+            me = await worker.get_me()
+            profile_name = (bot.get("settings") or {}).get("bot_title") or me.first_name or profile_name
+            from pathlib import Path
+            avatar_dir = Path(request.app["web_root"]) / "avatars"
+            avatar_dir.mkdir(parents=True, exist_ok=True)
+            avatar_path = avatar_dir / f"worker_{bot_id}.jpg"
+            if me.photo and not avatar_path.exists():
+                await worker.download_media(me.photo.big_file_id, file_name=str(avatar_path))
+            if avatar_path.exists():
+                photo_url = f"https://panel.nkurl.online/avatars/{avatar_path.name}?v={avatar_path.stat().st_mtime_ns}"
+        except Exception:
+            log.debug("Could not load worker profile for %s", bot_id, exc_info=True)
     return web.json_response({
         "bot": {
             "id": bot_id,
+            "name": profile_name,
+            "photo_url": photo_url,
             "username": bot.get("bot_username", "unknown"),
             "is_active": bool(bot.get("is_active")),
             "running": engine.get_worker(bot_id) is not None,
@@ -196,10 +216,20 @@ async def patch_settings(request: web.Request):
         elif key == "auto_delete_time":
             if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 604800:
                 raise web.HTTPBadRequest(text="Auto-delete must be between 0 and 604800 seconds")
-        elif key in {"custom_caption", "start_message", "start_pic", "force_pic"}:
-            if not isinstance(value, str) or len(value) > (4000 if key == "start_message" else 1024):
+        elif key in {"custom_caption", "start_message", "start_pic", "force_pic", "bot_title", "update_channel", "support_group"}:
+            limit = 4000 if key == "start_message" else 64 if key == "bot_title" else 1024
+            if not isinstance(value, str) or len(value) > limit:
                 raise web.HTTPBadRequest(text=f"Invalid value for {key}")
+            if key in {"update_channel", "support_group"} and value and not value.startswith(("https://", "http://", "@")):
+                raise web.HTTPBadRequest(text=f"{key} must be a Telegram @username or HTTP(S) link")
         await main_db.update_setting(int(bot["_id"]), key, value)
+    if changes.get("bot_title", "").strip():
+        worker = request.app["worker_engine"].get_worker(int(bot["_id"]))
+        if worker:
+            try:
+                await worker.set_bot_name(changes["bot_title"].strip())
+            except Exception as exc:
+                log.warning("Saved worker title but Telegram name update failed for %s: %s", bot["_id"], exc)
     if "log_channel_id" in payload:
         try:
             channel_id = int(payload["log_channel_id"])

@@ -56,3 +56,42 @@ footer{color:#71808d;margin-top:28px}
 .worker-info small{font-size:12px}
 .status-dot{width:10px;height:10px;flex-basis:10px}
 .row-chevron{font-size:25px}
+
+/* Worker detail: BotFather-inspired profile and menu */
+.worker-profile{text-align:center;margin:14px 18px 28px}
+.worker-profile-avatar{width:112px;height:112px;border-radius:50%;margin:0 auto 16px;display:grid;place-items:center;overflow:hidden;background:#263644;border:3px solid #303d49;color:#fff;font-size:40px;font-weight:700}
+.worker-profile-avatar img{width:100%;height:100%;object-fit:cover}
+.worker-profile-avatar.is-running{border-color:#35c979}
+.worker-profile-avatar.is-stopped{border-color:#ed5b65}
+.worker-profile h1{font-size:29px;line-height:1.2;letter-spacing:-.6px;margin:0 0 8px;color:#f4f6f8}
+.worker-profile-username{font-size:16px;color:#929eaa}
+.worker-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:0 15px 17px}
+.worker-stats .stat{padding:12px 8px;border:0;border-radius:10px;background:#222a34;text-align:center}
+.worker-stats .stat strong{font-size:20px;color:#f4f6f8}
+.worker-stats .stat span{font:9px Roboto,system-ui,sans-serif;letter-spacing:.3px;color:#929eaa}
+.action-row{margin:0 15px 34px;gap:8px}
+.action{min-height:46px;border-radius:10px;background:#27313d;border:0;font-size:13px}
+.action.primary{background:#2697dc;color:white}
+.action.danger{background:#e3655c;color:white}
+.worker-menu-title{margin:0 22px 13px;font-size:21px;font-weight:700;color:#f5f6f7}
+.worker-menu{margin:0 15px;background:#222a34;border-radius:13px;overflow:hidden}
+.worker-menu-row{display:flex;align-items:center;gap:17px;width:100%;min-height:69px;padding:12px 18px;border:0;border-bottom:1px solid #303945;background:#222a34;color:#f3f5f7;text-align:left;font:16px Roboto,"Segoe UI",system-ui,sans-serif}
+.worker-menu-row:last-child{border-bottom:0}
+.worker-menu-row:active{background:#2c3743}
+.worker-menu-row .menu-icon{width:27px;flex:0 0 27px;text-align:center;color:#e2e8ef;font-size:22px}
+.worker-menu-row span:nth-child(2){flex:1}
+.worker-menu-row b{font-size:27px;font-weight:300;color:#788693}
+.worker-sub-title{font-size:23px;margin:0 20px 18px;color:#f4f6f8}
+.worker-sub-content{margin:0 15px;padding:20px 17px;background:#222a34;border-radius:13px}
+.worker-sub-content .field label{color:#aeb9c4;font-size:13px}
+.worker-sub-content .field input,.worker-sub-content .field textarea,.worker-sub-content .field select,.worker-sub-content .row-form input{background:#1a222c;border-color:#35414d;color:#f4f6f8;font-size:14px}
+.worker-sub-content .save{background:#2697dc;border-radius:9px;font-size:14px;padding:12px 19px}
+.worker-sub-content .settings-group-title{color:#a9b6c3}
+.worker-sub-content .item{background:#1b242e;border-color:#35414d}
+.worker-sub-content .item button{background:#e3655c1b;color:#ff9189}
+.worker-sub-content .item select{background:#1b242e;color:#f4f6f8}
+.help-note{color:#929eaa;font-size:12px;line-height:1.5;margin:14px 0 0}
+#dashboard{padding:0}
+#dashboard>.back{margin:0 17px 23px;color:#65bdf0}
+#worker-subpage>.back{margin:0 5px 23px}
+@media(max-width:560px){.worker-profile{margin-top:15px;margin-bottom:26px}.worker-profile-avatar{width:104px;height:104px}.worker-stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-left:15px;margin-right:15px}.worker-stats .stat{padding:10px 4px}.worker-stats .stat strong{font-size:18px}.worker-stats .stat span{font-size:8px}.worker-menu-row{min-height:67px;font-size:16px}.worker-sub-content{padding:17px 14px}}

@@ -484,10 +484,21 @@ class WorkerEngine:
                         # If custom message has unknown placeholders, just send it raw
                         pass
 
+                from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+                start_buttons = []
+                update_channel = settings.get("update_channel", "").strip()
+                support_group = settings.get("support_group", "").strip()
+                if update_channel:
+                    url = update_channel if update_channel.startswith(("https://", "http://")) else f"https://t.me/{update_channel.lstrip('@')}"
+                    start_buttons.append(InlineKeyboardButton("📢 Updates", url=url))
+                if support_group:
+                    url = support_group if support_group.startswith(("https://", "http://")) else f"https://t.me/{support_group.lstrip('@')}"
+                    start_buttons.append(InlineKeyboardButton("💬 Support", url=url))
+                start_markup = InlineKeyboardMarkup([start_buttons]) if start_buttons else None
                 if start_pic and start_pic.lower() not in ["none", "ɴᴏɴᴇ", "0"]:
-                    await message.reply_photo(photo=start_pic, caption=start_message)
+                    await message.reply_photo(photo=start_pic, caption=start_message, reply_markup=start_markup)
                 else:
-                    await message.reply(start_message)
+                    await message.reply(start_message, reply_markup=start_markup)
 
         # =====================================================================
         # HANDLER: Chat join request (request-based force-sub)
@@ -586,6 +597,17 @@ class WorkerEngine:
         try:
             await app.start()
             app.set_parse_mode(ParseMode.HTML)
+            try:
+                from utils.avatar_cache import cache_bot_avatar
+                await cache_bot_avatar(app, bot_id, label="worker")
+            except Exception:
+                log.debug("Worker avatar cache refresh failed for %s", bot_id, exc_info=True)
+            saved_title = (bot_doc.get("settings") or {}).get("bot_title", "").strip()
+            if saved_title:
+                try:
+                    await app.set_bot_name(saved_title[:64])
+                except Exception as title_error:
+                    log.warning("Could not apply saved bot title for %s: %s", bot_id, title_error)
 
             # Set bot commands in the Telegram menu
             from pyrogram.types import BotCommand

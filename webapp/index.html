@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1b2028">
   <title>Manage My Bots</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/assets/app.css?v=20261210c">
+  <link rel="stylesheet" href="/assets/app.css?v=20261210d">
 </head>
 <body>
 
@@ -23,25 +23,32 @@
       <div id="bots" class="bot-list"><div class="loading">Connecting to Telegram…</div></div>
     </section>
     <section id="dashboard" class="hidden">
-      <button class="back" id="back">← All bots</button>
-      <div class="bot-heading">
-        <div><div class="eyebrow">BOT CONTROL CENTER</div><h2 id="bot-name">@worker</h2><div id="bot-state" class="state">Checking status…</div></div>
-        <div class="bot-emblem">✦</div>
+      <button class="back" id="back">← Back</button>
+      <div id="worker-home">
+        <div class="worker-profile">
+          <div class="worker-profile-avatar" id="worker-profile-avatar">B</div>
+          <h1 id="bot-name">Worker Bot</h1>
+          <div class="worker-profile-username" id="bot-username">@worker</div>
+        </div>
+        <div class="worker-stats" id="quick-stats"></div>
+        <div class="action-row">
+          <button class="action primary" id="start-action">▶ Start</button>
+          <button class="action danger" id="stop-action">■ Stop</button>
+          <button class="action" id="restart-action">↻ Restart</button>
+        </div>
+        <div class="worker-menu-title">Settings</div>
+        <div class="worker-menu" id="worker-menu">
+          <button class="worker-menu-row" data-menu="branding"><span class="menu-icon">◈</span><span>Branding</span><b>›</b></button>
+          <button class="worker-menu-row" data-menu="fsub"><span class="menu-icon">▣</span><span>Force Sub</span><b>›</b></button>
+          <button class="worker-menu-row" data-menu="admins"><span class="menu-icon">♙</span><span>Admins</span><b>›</b></button>
+          <button class="worker-menu-row" data-menu="advanced"><span class="menu-icon">⚙</span><span>Advanced</span><b>›</b></button>
+        </div>
       </div>
-      <div class="stats-grid" id="quick-stats"></div>
-      <div class="action-row">
-        <button class="action primary" id="start-action">▶ Start</button>
-        <button class="action" id="stop-action">■ Stop</button>
-        <button class="action" id="restart-action">↻ Restart</button>
-      </div>
-      <nav class="tabs" id="tabs">
-        <button class="tab active" data-tab="settings">Settings</button>
-        <button class="tab" data-tab="msg-settings">Msg Settings</button>
-        <button class="tab" data-tab="users">Users</button>
-        <button class="tab" data-tab="links">Links</button>
-        <button class="tab" data-tab="stats">Stats</button>
-      </nav>
-      <div id="tab-content" class="panel tab-panel"></div>
+      <section id="worker-subpage" class="hidden">
+        <button class="back" id="worker-sub-back">← Settings</button>
+        <h2 id="worker-sub-title" class="worker-sub-title">Settings</h2>
+        <div id="tab-content" class="worker-sub-content"></div>
+      </section>
     </section>
     <section id="admin-entry" class="hidden panel" style="margin-top:18px"><button class="save" id="open-admin">⚙ Admin Dashboard</button></section>
     <section id="admin-dashboard" class="hidden">
@@ -52,6 +59,6 @@
     </section>
     <footer>SECURE SESSION <span>•</span> POWERED BY TELEGRAM</footer>
   </main>
-  <script src="/assets/app.js?v=20261210c"></script>
+  <script src="/assets/app.js?v=20261210d"></script>
 </body>
 </html>

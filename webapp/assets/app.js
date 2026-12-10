@@ -53,16 +53,61 @@ async function openBot(id) {
   try {
     const data=await api("/api/bots/"+id); state.bot=data.bot; state.settings=data.settings||{}; state.shortener=data.shortener||{}; state.stats=data.stats||{};
     $("bot-list").classList.add("hidden"); $("welcome").classList.add("hidden"); $("dashboard").classList.remove("hidden");
-    $("bot-name").textContent="@"+state.bot.username; renderHeader(); await selectTab("settings");
+    $("bot-name").textContent=state.bot.name||state.bot.username; $("bot-username").textContent="@"+state.bot.username;
+    const avatar=$("worker-profile-avatar"),initial=(state.bot.name||state.bot.username||"B").slice(0,1).toUpperCase();
+    avatar.innerHTML=state.bot.photo_url?'<img src="'+esc(state.bot.photo_url)+'" alt="">':esc(initial);
+    const avimg=avatar.querySelector("img");if(avimg)avimg.onerror=()=>{avatar.textContent=initial;};
+    $("worker-home").classList.remove("hidden");$("worker-subpage").classList.add("hidden");renderHeader();
   } catch(e){notice(e.message);}
 }
 function renderHeader(){
-  $("bot-state").textContent=state.bot.running?"● Worker is running":"● Worker is stopped";
-  $("bot-state").className="state "+(state.bot.running?"live":"");
-  $("quick-stats").innerHTML=statCard(state.stats.users,"TOTAL USERS")+statCard(state.stats.admins,"ADMINS")+statCard(state.stats.channels,"CHANNELS")+statCard(state.stats.banned,"BANNED");
+  const s=state.stats||{};
+  $("quick-stats").innerHTML=statCard(s.users||0,"USERS")+statCard(s.links||0,"LINKS")+statCard(s.admins||0,"ADMINS")+statCard(s.channels||0,"CHANNELS");
   $("start-action").classList.toggle("hidden",state.bot.running);
   $("stop-action").classList.toggle("hidden",!state.bot.running);
   $("restart-action").classList.remove("hidden");
+  $("worker-profile-avatar").classList.toggle("is-running",!!state.bot.running);
+  $("worker-profile-avatar").classList.toggle("is-stopped",!state.bot.running);
+}
+$("worker-menu").addEventListener("click",e=>{const row=e.target.closest("[data-menu]");if(row)openWorkerSection(row.dataset.menu);});
+$("worker-sub-back").onclick=()=>{$("worker-subpage").classList.add("hidden");$("worker-home").classList.remove("hidden");};
+async function openWorkerSection(section){
+  $("worker-home").classList.add("hidden");$("worker-subpage").classList.remove("hidden");
+  const names={branding:"Branding",fsub:"Force Sub",admins:"Admins",advanced:"Advanced"};
+  $("worker-sub-title").textContent=names[section]||"Settings";
+  const c=$("tab-content");c.innerHTML='<div class="loading">Loading settings…</div>';
+  try{
+    if(section==="branding")renderBranding();
+    if(section==="fsub"){const d=await api("/api/bots/"+state.bot.id+"/channels");state.channels=d.channels||[];renderFsub();}
+    if(section==="admins"){const d=await api("/api/bots/"+state.bot.id+"/admins");state.admins=d.admins||[];renderWorkerAdmins();}
+    if(section==="advanced"){
+      const [d,sh]=await Promise.all([api("/api/bots/"+state.bot.id+"/settings"),Promise.resolve(state.shortener)]);
+      state.settings=d.settings||{};renderAdvanced();
+    }
+  }catch(err){notice(err.message,"error");c.innerHTML='<div class="empty">Could not load this section.</div>';}
+}
+function renderBranding(){
+ const s=state.settings||{};const c=$("tab-content");
+ c.innerHTML='<form id="branding-form"><div class="field"><label>Bot title / display name</label><input name="bot_title" maxlength="64" value="'+esc(s.bot_title||state.bot.name||"")+'" placeholder="My File Store Bot"></div><div class="field"><label>Update channel (@username or link)</label><input name="update_channel" value="'+esc(s.update_channel||"")+'" placeholder="@my_updates"></div><div class="field"><label>Support group (@username or link)</label><input name="support_group" value="'+esc(s.support_group||"")+'" placeholder="@my_support"></div><button class="save">Save branding</button><p class="help-note">Update and Support buttons will appear below the bot start message.</p></form>';
+ $("branding-form").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{const d=await api("/api/bots/"+state.bot.id+"/settings","PATCH",{settings:{bot_title:f.get("bot_title"),update_channel:f.get("update_channel"),support_group:f.get("support_group")}});state.settings=d.settings||{...state.settings,bot_title:f.get("bot_title"),update_channel:f.get("update_channel"),support_group:f.get("support_group")};notice("Branding saved.");}catch(err){notice(err.message,"error");}};
+}
+function renderFsub(){
+ const c=$("tab-content");
+ c.innerHTML='<form id="fsub-form" class="row-form"><input name="channel" placeholder="Channel ID, e.g. -100123…" required><select name="mode"><option value="off">Force join</option><option value="on">Join request</option></select><button class="save">Add</button></form><div class="item-list">'+(state.channels.length?state.channels.map(x=>'<div class="item"><span>'+esc(x.id)+'</span><select data-fsub-mode="'+x.id+'"><option value="off" '+(x.mode==="off"?'selected':'')+'>Force join</option><option value="on" '+(x.mode==="on"?'selected':'')+'>Join request</option></select><button data-fsub-delete="'+x.id+'">Remove</button></div>').join(""):'<div class="empty">No force-sub channels added.</div>')+'</div>';
+ $("fsub-form").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{await api("/api/bots/"+state.bot.id+"/channels","POST",{channel_id:f.get("channel"),mode:f.get("mode")});await openWorkerSection("fsub");notice("Channel added.");}catch(err){notice(err.message,"error");}};
+ c.querySelectorAll("[data-fsub-mode]").forEach(el=>el.onchange=async()=>{try{await api("/api/bots/"+state.bot.id+"/channels/"+el.dataset.fsubMode,"PATCH",{mode:el.value});notice("Force-sub mode updated.");}catch(err){notice(err.message,"error");}});
+ c.querySelectorAll("[data-fsub-delete]").forEach(el=>el.onclick=async()=>{try{await api("/api/bots/"+state.bot.id+"/channels/"+el.dataset.fsubDelete,"DELETE");await openWorkerSection("fsub");notice("Channel removed.");}catch(err){notice(err.message,"error");}});
+}
+function renderWorkerAdmins(){
+ const c=$("tab-content");c.innerHTML='<form id="worker-admin-form" class="row-form"><input name="uid" type="number" placeholder="Telegram user ID" required><button class="save">Add admin</button></form><div class="item-list">'+(state.admins.length?state.admins.map(id=>'<div class="item"><span>Telegram ID <b>'+esc(id)+'</b></span><button data-worker-admin-delete="'+id+'">Remove</button></div>').join(""):'<div class="empty">No additional admins.</div>')+'</div>';
+ $("worker-admin-form").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{await api("/api/bots/"+state.bot.id+"/admins","POST",{user_id:f.get("uid")});await openWorkerSection("admins");notice("Admin added.");}catch(err){notice(err.message,"error");}};
+ c.querySelectorAll("[data-worker-admin-delete]").forEach(el=>el.onclick=async()=>{try{await api("/api/bots/"+state.bot.id+"/admins/"+el.dataset.workerAdminDelete,"DELETE");await openWorkerSection("admins");notice("Admin removed.");}catch(err){notice(err.message,"error");}});
+}
+function renderAdvanced(){
+ const s=state.settings||{},sh=state.shortener||{},c=$("tab-content");
+ c.innerHTML='<form id="advanced-form"><div class="settings-group-title">Start message & media</div><div class="field"><label>Start message (HTML supported)</label><textarea name="start_message" rows="5">'+esc(s.start_message||"")+'</textarea><small>Placeholders: {mention}, {first}, {last}, {id}, {bot_mention}, {username}</small></div><div class="field"><label>Start photo URL / Telegram File ID</label><input name="start_pic" value="'+esc(s.start_pic||"")+'"></div><div class="field"><label>Force-sub image URL / File ID</label><input name="force_pic" value="'+esc(s.force_pic||"")+'"></div><div class="field"><label>Custom file caption</label><textarea name="custom_caption" rows="4">'+esc(s.custom_caption||"")+'</textarea></div><div class="settings-divider"></div><div class="settings-group-title">File behaviour</div><div class="field"><label>Auto-delete timer (seconds, 0 = disabled)</label><input type="number" name="auto_delete_time" min="0" max="604800" value="'+esc(s.auto_delete_time||0)+'"></div><div class="toggle-row"><span>Protect forwarded / saved content</span><input type="checkbox" name="protect_content" '+(s.protect_content?'checked':'')+'></div><div class="toggle-row"><span>Permanent file links</span><input type="checkbox" name="permanent_link" '+(s.permanent_link?'checked':'')+'></div><div class="field"><label>Log / storage channel ID</label><input type="number" name="log_channel_id" value="'+esc(state.bot.log_channel_id||"")+'"></div><button class="save">Save advanced settings</button></form><div class="settings-divider"></div><div class="settings-group-title">Shortener</div><form id="worker-short-form"><div class="toggle-row"><span>Enable shortener</span><input name="enabled" type="checkbox" '+(sh.enabled?'checked':'')+'></div><div class="field"><label>Shortener domain</label><input name="domain" value="'+esc(sh.domain||"")+'"></div><div class="field"><label>API key '+(sh.api_key_set?'(saved — leave blank to keep)':'')+'</label><input type="password" name="api_key" autocomplete="new-password"></div><div class="field"><label>Verification expiry (hours)</label><input type="number" name="verify_expire" min="1" max="720" value="'+Math.round((sh.verify_expire||86400)/3600)+'"></div><div class="toggle-row"><span>Tutorial button</span><input name="tutorial_enabled" type="checkbox" '+(sh.tutorial_enabled?'checked':'')+'></div><div class="field"><label>Tutorial URL</label><input name="tutorial_link" value="'+esc(sh.tutorial_link||"")+'"></div><button class="save">Save shortener</button></form>';
+ $("advanced-form").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),settings={start_message:f.get("start_message"),start_pic:f.get("start_pic"),force_pic:f.get("force_pic"),custom_caption:f.get("custom_caption"),auto_delete_time:Number(f.get("auto_delete_time")),protect_content:f.has("protect_content"),permanent_link:f.has("permanent_link")};try{const d=await api("/api/bots/"+state.bot.id+"/settings","PATCH",{settings,log_channel_id:f.get("log_channel_id")});state.settings=d.settings||settings;state.bot.log_channel_id=d.log_channel_id;notice("Advanced settings saved.");}catch(err){notice(err.message,"error");}};
+ $("worker-short-form").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),data={enabled:f.has("enabled"),domain:f.get("domain"),verify_expire:Number(f.get("verify_expire"))*3600,tutorial_enabled:f.has("tutorial_enabled"),tutorial_link:f.get("tutorial_link")};if(f.get("api_key"))data.api_key=f.get("api_key");try{state.shortener=await api("/api/bots/"+state.bot.id+"/shortener","PATCH",data);notice("Shortener saved.");}catch(err){notice(err.message,"error");}};
 }
 $("back").onclick=()=>{$("dashboard").classList.add("hidden");$("bot-list").classList.remove("hidden");$("welcome").classList.remove("hidden");state.bot=null;loadBots();};
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)selectTab(b.dataset.tab);});
