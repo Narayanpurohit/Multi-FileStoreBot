@@ -330,9 +330,12 @@ class WorkerEngine:
                         me = await client.get_me()
                         verify_url = f"https://t.me/{me.username}?start=verify"
                         from utils.shortener import shorten_url
+                        # Shortener credentials are encrypted at rest in MongoDB.
+                        # Always decrypt before sending them to the provider API.
+                        api_key = decrypt_token(shortener_cfg["api_key_encrypted"])
                         shortened = await shorten_url(
                             verify_url,
-                            shortener_cfg["api_key_encrypted"],
+                            api_key,
                             shortener_cfg["domain"],
                         )
 
