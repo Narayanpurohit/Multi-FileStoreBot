@@ -531,7 +531,7 @@ class WorkerEngine:
                 duration = int(plan.get("duration", 1))
                 price = float(plan.get("price", 0))
                 price_text = str(int(price)) if price.is_integer() else f"{price:.2f}".rstrip("0").rstrip(".")
-                plan_lines.append(f"<b>{i}.</b> ₹{price_text} — {duration} {unit}")
+                plan_lines.append(f"{i}. ₹{price_text} — {duration} {unit}")
             plans_text = "\n".join(plan_lines)
             body = ("<b>⭐ PREMIUM PLANS</b>\n\n"
                     "Choose a plan to upgrade your access.\n\n"
@@ -567,7 +567,7 @@ class WorkerEngine:
                 lines = []
                 for i, plan in enumerate(plans, 1):
                     price = float(plan.get("price", 0)); price_s = str(int(price)) if price.is_integer() else f"{price:.2f}".rstrip("0").rstrip(".")
-                    lines.append(f"<b>{i}.</b> ₹{price_s} — {int(plan.get('duration',1))} {names.get(plan.get('unit'), 'Days')}")
+                    lines.append(f"{i}. ₹{price_s} — {int(plan.get('duration',1))} {names.get(plan.get('unit'), 'Days')}")
                 caption = "<b>⭐ PREMIUM PLANS</b>\n\nChoose a plan to upgrade your access.\n\n" + "\n".join(lines) + "\n\nTap <b>Pay with UPI</b> to view payment details."
                 if len(caption) > 1000: caption = caption[:970] + "\n…"
                 keyboard = InlineKeyboardMarkup([[InlineKeyboardButton("💳 Pay with UPI", callback_data="premium:pay")]])
